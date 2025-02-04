@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,9 +23,9 @@
  
 project.ext {
     // Android versions
-    compileSdkVersion = 35
+    compileSdkVersion = 34
     buildToolsVersion = '34.0.0'
-    targetSdkVersion = 35
+    targetSdkVersion = 34
     minSdkVersion = 26
     
     // App Constants
@@ -38,7 +38,7 @@ project.ext {
     javaTargetVersion = JavaVersion.VERSION_17
     
     androidx  = [
-      appcompat: 'androidx.appcompat:appcompat:1.7.0',
+      appcompat: 'androidx.appcompat:appcompat:1.6.1',
       annotation: 'androidx.annotation:annotation:1.8.2',
       constraintlayout: 'androidx.constraintlayout:constraintlayout:2.1.4',
       navigation_fragment: 'androidx.navigation:navigation-fragment:2.7.7',
@@ -60,9 +60,8 @@ project.ext {
     ]
      
     other = [
-      commons: 'commons-io:commons-io:2.11.0',
+      commons: 'commons-io:commons-io:2.18.0',
       zip4j: 'net.lingala.zip4j:zip4j:2.11.1',
-      utilcodex: 'com.blankj:utilcodex:1.31.1',
       volley: 'com.android.volley:volley:1.2.1',
       jsoup: 'org.jsoup:jsoup:1.15.3',
       juniversalchardet: 'com.github.albfernandez:juniversalchardet:2.4.0',
@@ -73,6 +72,6 @@ project.ext {
       // currently removed from v0.0.1
       rhino_android: 'io.apisense:rhino-android:1.0',
       nanohttpd: 'org.nanohttpd:nanohttpd:2.3.1',
-      leakcanary_android: 'com.squareup.leakcanary:leakcanary-android:2.14'
+      leakcanary_android: 'com.squareup.leakcanary:leakcanary-android:2.7'
     ]
 }

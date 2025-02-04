@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,19 +21,29 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-package com.eup.codeopsstudio.listeners;
+package com.eup.codeopsstudio.models.logger;
 
-import android.net.Uri;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import java.io.File;
+import com.eup.codeopsstudio.IdeApplication;
+import com.eup.codeopsstudio.res.R;
 
-public interface FileActionListener {
-  public void onFolderPicked(@NonNull File file);
+public enum LogLevel {
+  WARN(IdeApplication.getInstance().getString(R.string.warn)),
+  INFO(IdeApplication.getInstance().getString(R.string.info)),
+  DEBUG(IdeApplication.getInstance().getString(R.string.debug)),
+  ERROR(IdeApplication.getInstance().getString(R.string.error));
 
-  public void onFilePicked(@NonNull File file);
+  public String level;
 
-  public void onCreateFile(@NonNull File file);
+  LogLevel(String level) {
+    this.level = level;
+  }
 
-  public void onActionFailed(@Nullable String message);
+  public static String getLevel(LogLevel level) {
+    for (LogLevel value : values()) {
+      if (value.level.equals(level.level)) {
+        return value.level;
+      }
+    }
+    return "INVALID-LOG-LEVEL";
+  }
 }

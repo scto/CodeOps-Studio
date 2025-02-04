@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,10 +20,8 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.editor.panes;
-
-import com.blankj.utilcode.util.ToastUtils;
 
 import android.content.Context;
 import android.view.LayoutInflater;
@@ -33,11 +31,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import com.eup.codeopsstudio.IdeApplication;
 import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.databinding.LayoutPaneWebviewBinding;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.server.LiveServer;
@@ -101,7 +100,7 @@ public class WebViewPane extends Pane {
     setZoomable(true);
     enableDeskTopMode(false);
 
-    // web view -since v1.0.3
+    // web view -since v1.0.2
     binding.webview.setFocusable(true);
     binding.webview.setFocusableInTouchMode(true);
 
@@ -244,7 +243,7 @@ public class WebViewPane extends Pane {
               logger.e(LOG_TAG, "Failed to load live server");
             }
           } else {
-            ToastUtils.showLong(throwable.getMessage());
+            IdeApplication.toastShort(throwable.getMessage());
             logger.e(LOG_TAG, throwable.getMessage());
           }
         });

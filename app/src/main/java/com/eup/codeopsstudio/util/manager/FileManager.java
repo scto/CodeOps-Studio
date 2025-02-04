@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,17 +20,18 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
-package com.eup.codeopsstudio.file;
+ 
+package com.eup.codeopsstudio.util.manager;
 
 import android.content.Context;
 import android.os.AsyncTask;
 import android.view.LayoutInflater;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.FragmentActivity;
+import com.eup.codeopsstudio.domain.FileAction;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.eup.codeopsstudio.common.util.FileUtil;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.res.databinding.LayoutDialogProgressBinding;
 import com.eup.codeopsstudio.res.databinding.LayoutDialogTextInputBinding;

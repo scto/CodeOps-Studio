@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,8 +20,8 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
-package com.eup.codeopsstudio.logging;
+ 
+package com.eup.codeopsstudio.adapters.logger;
 
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -34,6 +34,7 @@ import androidx.recyclerview.widget.AsyncListDiffer;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 import com.eup.codeopsstudio.IdeApplication;
+import com.eup.codeopsstudio.models.logger.Log;
 import com.eup.codeopsstudio.util.Wizard;
 import java.util.List;
 import java.util.Objects;

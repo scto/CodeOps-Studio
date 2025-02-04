@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,50 +23,72 @@
 
 package com.eup.codeopsstudio.observers;
 
-import static com.eup.codeopsstudio.common.models.Document.MimeType.*;
+import static com.eup.codeopsstudio.common.models.MetaDocument.MimeType.*;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.ActivityResultRegistry;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.ViewModelProvider;
 import com.eup.codeopsstudio.aggregators.Recents;
+import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.util.FileUriMediator;
-import com.eup.codeopsstudio.listeners.FileActionListener;
+import com.eup.codeopsstudio.common.util.PreferencesUtils;
+import com.eup.codeopsstudio.common.util.UriUtils;
+import com.eup.codeopsstudio.res.R;
+import com.eup.codeopsstudio.viewmodel.FileViewModel;
+import java.io.File;
+import java.io.IOException;
+import java.util.Objects;
 
+/**
+ * Lifecycle observer to monitor file
+ *
+ * @author EUP
+ */
 public class ContextualLifecycleObserver implements DefaultLifecycleObserver {
 
-  private Context context;
-  private FileActionListener fileActionListener;
+  public static final String KEY_PICK_DIRECTORY = "ide.pick.folder";
+  public static final String KEY_CREATE_FILE = "ide.create.file";
+  public static final String KEY_PICK_FILE = "ide.pick.file";
+  public static final String KEY_REQUEST_DIR_PERMISSION = "ide.request.dir.permission";
+  public static final String KEY_SAVE_DOCUMENT_AS = "ide.save.as";
+  public static final String EXTRA_SAVE_AS = KEY_SAVE_DOCUMENT_AS + "intent.extra.save.as";
+
+  private FileViewModel fileViewModel;
+  private final Context context;
+  private final FragmentActivity activity;
   private final ActivityResultRegistry resultRegistry;
   private ActivityResultLauncher<String> pickFileLauncher, createFileLauncher;
-  private ActivityResultLauncher<Uri> pickFolderLauncher;
+  private ActivityResultLauncher<Intent> saveFileAsLauncher;
+  private ActivityResultLauncher<Uri> pickFolderLauncher, requestFolderPermissionLauncher;
   private Recents recentProjects;
-
-  public static final String KEY_PICK_DIRECTORY = "pick_folder_key";
-  public static final String KEY_CREATE_FILE = "create_file";
-  public static final String KEY_PICK_FILE = "pick_file";
 
   public ContextualLifecycleObserver(
       @NonNull Context context,
       @NonNull ActivityResultRegistry registry,
-      @NonNull FileActionListener fileActionListener) {
-    this.context = context;
-    this.resultRegistry = registry;
-    this.fileActionListener = fileActionListener;
+      @NonNull FragmentActivity activity) {
 
-    if (fileActionListener == null) {
-      throw new IllegalArgumentException(
-          "ContextualLifeCycleObserver: FileActionListener is invalid");
-    }
+    this.context = Objects.requireNonNull(context, "Context must not be null");
+    this.resultRegistry =
+        Objects.requireNonNull(registry, "ActivityResultRegistry must not be null");
+    this.activity = Objects.requireNonNull(activity, "FragmentActivity must not be null");
   }
 
   @Override
   public void onCreate(@NonNull LifecycleOwner owner) {
+    fileViewModel = new ViewModelProvider(activity).get(FileViewModel.class);
     recentProjects = Recents.initialize(context);
 
     pickFileLauncher =
@@ -86,112 +108,266 @@ public class ContextualLifecycleObserver implements DefaultLifecycleObserver {
             owner,
             new ActivityResultContracts.OpenDocumentTree(),
             this::mediateFolderUri);
+
+    requestFolderPermissionLauncher =
+        resultRegistry.register(
+            KEY_REQUEST_DIR_PERMISSION,
+            owner,
+            new ActivityResultContracts.OpenDocumentTree(),
+            uri -> {
+              if (uri != null) {
+                int flags =
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                UriUtils.takePersistableUriPermission(context, uri, flags);
+              } else {
+                toast(context.getString(R.string.msg_no_directory_selected));
+              }
+            });
+
+    saveFileAsLauncher =
+        resultRegistry.register(
+            KEY_SAVE_DOCUMENT_AS,
+            owner,
+            new ActivityResultContracts.StartActivityForResult(),
+            this::performSaveAs);
   }
 
   public void pickFile() {
-    pickFileLauncher.launch(ALL.toString());
+    launchFilePicker(ALL.toString());
   }
 
   public void pickZipFile() {
-    pickFileLauncher.launch(ZIP.toString());
+    launchFilePicker(ZIP.toString());
+  }
+
+  public void launchFilePicker(String mimeType) {
+    try {
+      pickFileLauncher.launch(mimeType);
+    } catch (ActivityNotFoundException e) {
+      String errorMsg = context.getString(R.string.msg_file_selection_unavailable);
+      notifyError(new ActivityNotFoundException(errorMsg));
+    }
   }
 
   public void pickFolder() {
-    pickFolderLauncher.launch(/*null to open root=*/ null);
+    try {
+      pickFolderLauncher.launch(null); // null to open root
+    } catch (ActivityNotFoundException e) {
+      String errorMsg = context.getString(R.string.msg_folder_selection_failed_no_act);
+      notifyError(new ActivityNotFoundException(errorMsg));
+    }
   }
 
-  /**
-   * Creates a new file
-   *
-   * @param name The file name
-   */
+  public void saveFileAs(String name, Uri uri) {
+    try {
+      Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+      intent.addCategory(Intent.CATEGORY_OPENABLE);
+      intent.setType("text/*");
+      intent.putExtra(Intent.EXTRA_TITLE, name);
+      intent.putExtra(EXTRA_SAVE_AS, uri.toString());
+      saveFileAsLauncher.launch(intent);
+    } catch (ActivityNotFoundException e) {
+      String errorMsg = context.getString(R.string.msg_save_as_failed_no_act);
+      notifyError(new ActivityNotFoundException(errorMsg));
+    }
+  }
+
   public void createFile(String name) {
-    createFileLauncher.launch(name);
+    try {
+      createFileLauncher.launch(name);
+    } catch (ActivityNotFoundException e) {
+      String errorMsg = context.getString(R.string.msg_create_file_failed, e.toString());
+      notifyError(new ActivityNotFoundException(errorMsg));
+    }
+  }
+
+  public void requestDirPermission(final Uri uri) {
+    requestDirPermission(uri, true);
+  }
+
+  public void requestDirPermission(final Uri uri, boolean mustBeRoot) {
+    if (!isValidUri(uri)) return;
+
+    try {
+      boolean isTreeUri = DocumentsContract.isTreeUri(uri);
+      FileUriMediator mediator = FileUriMediator.resolveTree(uri, context);
+            
+      if (!isTreeUri) {
+        toast(context.getString(R.string.msg_directory_not_tree));
+        return;
+      }
+            
+      if (!isValidUriAuthority(mediator.getAuthority())) return;
+      String storageType = mediator.getStorageType();
+
+      // only allow internal storage to be modified for now until doc api is ready
+      if (!Constants.MODIFYABLE_EXTERNAL_STORAGE_IDS.contains(storageType)) {
+        toast(context.getString(R.string.msg_internal_storage_only));
+        return;
+      }
+
+      var documentID = storageType + ":";
+      Uri plausibleRoot = UriUtils.revertPathToRoot(uri, documentID);
+
+      if (mustBeRoot) {
+        if (plausibleRoot.equals(uri)) {
+          requestFolderPermissionLauncher.launch(plausibleRoot);
+        } else {
+          toast(context.getString(R.string.msg_not_storage_root));
+        }
+      } else {
+        requestFolderPermissionLauncher.launch(plausibleRoot);
+      }
+    } catch (Exception e) {
+      notifyError(new IOException(context.getString(R.string.msg_directory_access_config), e));
+    }
   }
 
   private void mediateFolderUri(Uri uri) {
-    if (uri == null) {
-      toast("Invalid folder selection. Please try again.");
-      return;
-    }
+    if (!isValidUri(uri)) return;
 
-    FileUriMediator mediator = FileUriMediator.resolveTree(uri, context);
-
-    if (!mediator.isAllowedAuthority(mediator.getAuthority())) {
-      toast("The selected folder cannot be accessed due to unsupported authority.");
-      return;
-    }
+    int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    UriUtils.takePersistableUriPermission(context, uri, flags);
 
     try {
-      var pickedFolder = mediator.getFile();
+      FileUriMediator mediator = FileUriMediator.resolveTree(uri, context);
+
+      if (!isValidUriAuthority(mediator.getAuthority())) return;
+      String storageType = mediator.getStorageType();
+
+      // only allow internal storage to be modified for now until doc api is ready
+      if (!Constants.MODIFYABLE_EXTERNAL_STORAGE_IDS.contains(storageType)) {
+        toast(context.getString(R.string.msg_internal_storage_only));
+        return;
+      }
+
+      File pickedFolder = mediator.getFile();
 
       if (pickedFolder == null || !pickedFolder.exists() || !pickedFolder.isDirectory()) {
-        toast("The selected folder either does not exist or is not a valid directory.");
+        toast(context.getString(R.string.msg_invalid_folder_selected));
         return;
       }
 
       recentProjects.recordFolderCreation(pickedFolder);
-      fileActionListener.onFolderPicked(pickedFolder);
+      fileViewModel.setPickedFolder(pickedFolder);
     } catch (Exception e) {
-      fileActionListener.onActionFailed(
-          String.format("Error: %s - %s", e.getClass().getSimpleName(), e.getMessage()));
+      notifyError(new IOException(context.getString(R.string.msg_folder_access_violation), e));
     }
   }
 
   private void mediateFileCreation(Uri uri) {
-    if (uri == null) {
-      toast("Invalid file selection. Please try again.");
-      return;
-    }
-
-    var mediator = FileUriMediator.resolveDocument(uri, context);
+    if (!isValidUri(uri)) return;
 
     try {
-      var createdFile = mediator.getFile();
+      FileUriMediator mediator = FileUriMediator.resolveDocument(uri, context);
+
+      if (!isValidUriAuthority(mediator.getAuthority())) return;
+      String storageType = mediator.getStorageType();
+
+      // only allow internal storage to be modified for now until doc api is ready
+      if (!Constants.MODIFYABLE_EXTERNAL_STORAGE_IDS.contains(storageType)) {
+        toast(context.getString(R.string.msg_internal_storage_only));
+        return;
+      }
+
+      File createdFile = mediator.getFile();
 
       if (createdFile == null || !createdFile.exists() || !createdFile.isFile()) {
-        toast("The newly created file either does not exist or is invalid.");
+        toast(context.getString(R.string.msg_invalid_file_created));
         return;
       }
 
       recentProjects.recordFileCreation(createdFile);
-      fileActionListener.onCreateFile(createdFile);
+
+      fileViewModel.setPickedFile(createdFile);
     } catch (Exception e) {
-      fileActionListener.onActionFailed(
-          String.format("Error: %s - %s", e.getClass().getSimpleName(), e.getMessage()));
+      notifyError(new IOException(context.getString(R.string.msg_file_creation), e));
     }
   }
 
   private void mediateFileUri(Uri uri) {
-    if (uri == null) {
-      toast("Invalid file selection. Please try again.");
-      return;
-    }
+    mediateFileUri(uri, context.getString(R.string.msg_unsupported_authority_access));
+  }
 
-    FileUriMediator mediator = FileUriMediator.resolveDocument(uri, context);
+  private void performSaveAs(ActivityResult result) {
+    if (result.getResultCode() != Activity.RESULT_OK) return;
 
-    if (!mediator.isAllowedAuthority(mediator.getAuthority())) {
-      toast("The selected file cannot be accessed due to unsupported authority.");
-      return;
-    }
+    Intent intent = result.getData();
+    Uri uri = result.getData().getData();
+    if (!isValidUri(uri)) return;
 
     try {
-      var pickedFile = mediator.getFile();
+      String encoding = PreferencesUtils.getDefaultFileEncoding();
+      var otherUri = Uri.parse(intent.getStringExtra(EXTRA_SAVE_AS));
+
+      UriUtils.overWriteDocument(
+          context, uri, UriUtils.readDocumentToString(context, otherUri, encoding));
+      mediateFileUri(uri, context.getString(R.string.msg_unsupported_authority_create));
+    } catch (IOException e) {
+      e.printStackTrace();
+      notifyError(new IOException(context.getString(R.string.msg_save_as_unsuccessful), e));
+    }
+  }
+
+  private void mediateFileUri(Uri uri, String invalidAuthMsg) {
+    if (!isValidUri(uri)) return;
+
+    try {
+      FileUriMediator mediator = FileUriMediator.resolveDocument(uri, context);
+
+      if (!FileUriMediator.isAllowedAuthority(mediator.getAuthority())) {
+        toast(invalidAuthMsg);
+        return;
+      }
+
+      if (!isValidUriAuthority(mediator.getAuthority())) return;
+      String storageType = mediator.getStorageType();
+
+      // only allow internal storage to be modified for now until doc api is ready
+      if (!Constants.MODIFYABLE_EXTERNAL_STORAGE_IDS.contains(storageType)) {
+        toast(context.getString(R.string.msg_internal_storage_only));
+        return;
+      }
+
+      File pickedFile = mediator.getFile();
 
       if (pickedFile == null || !pickedFile.exists() || !pickedFile.isFile()) {
-        toast("The selected file either does not exist or is not a valid file.");
+        toast(context.getString(R.string.msg_invalid_file_selected));
         return;
       }
 
       recentProjects.recordFileOpening(pickedFile);
-      fileActionListener.onFilePicked(pickedFile);
+      fileViewModel.setPickedFile(pickedFile);
     } catch (Exception e) {
-      fileActionListener.onActionFailed(
-          String.format("Error: %s - %s", e.getClass().getSimpleName(), e.getMessage()));
+      notifyError(new IOException(context.getString(R.string.msg_file_access_violation), e));
     }
   }
 
-  void toast(String msg) {
+  private void notifyError(Exception e) {
+    var message = String.format("Error: %s - %s", e.getClass().getSimpleName(), e.getMessage());
+    toast(message);
+    fileViewModel.setMonitorMessage(null, message);
+  }
+
+  private void toast(String msg) {
     Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
+  }
+
+  private boolean isValidUri(Uri uri) {
+    if (uri == null) {
+      toast(context.getString(R.string.msg_invalid_resource_selection));
+      return false;
+    } else {
+      return true;
+    }
+  }
+
+  private boolean isValidUriAuthority(String authority) {
+    if (!FileUriMediator.isAllowedAuthority(authority)) {
+      toast(context.getString(R.string.msg_unsupported_authority_generic));
+      return false;
+    } else {
+      return true;
+    }
   }
 }

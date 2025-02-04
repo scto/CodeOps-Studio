@@ -1,4 +1,4 @@
-name: Android CI
+name: Build CI
 
 env:
   # The name of the main module repository
@@ -10,9 +10,9 @@ env:
 on:
 
   push:
-    branches: ["main"]
+    branches: ["main", "dev"]
   pull_request:
-    branches: ["main"]
+    branches: ["dev"]
 
   # Allows this workflow run manually from the Actions tab
   workflow_dispatch:

@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.editor;
 
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
@@ -44,29 +44,22 @@ import androidx.core.util.Pair;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
-import com.blankj.utilcode.util.EncodeUtils;
-import com.blankj.utilcode.util.ToastUtils;
-import com.google.android.material.bottomsheet.BottomSheetBehavior;
-import com.google.android.material.tabs.TabLayout;
-import com.google.android.material.tabs.TabLayout.Tab;
-import com.google.gson.Gson;
-import com.google.gson.internal.LinkedTreeMap;
-import com.google.gson.reflect.TypeToken;
+import com.eup.codeopsstudio.IdeApplication;
 import com.eup.codeopsstudio.MainFragment;
 import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
-import com.eup.codeopsstudio.common.models.BaseEvent;
 import com.eup.codeopsstudio.common.models.ProjectEvent;
 import com.eup.codeopsstudio.common.util.PathResolver;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.databinding.FragmentBaseBinding;
+import com.eup.codeopsstudio.domain.events.CurrentPaneEvent;
+import com.eup.codeopsstudio.domain.events.EditorModificationEvent;
 import com.eup.codeopsstudio.editor.ContextualCodeEditor;
-import com.eup.codeopsstudio.events.CurrentPaneEvent;
-import com.eup.codeopsstudio.events.EditorModificationEvent;
 import com.eup.codeopsstudio.listeners.onPaneTabSelectedListener;
-import com.eup.codeopsstudio.logging.Logger;
 import com.eup.codeopsstudio.models.ExtensionTable;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.pane.EditorPane;
 import com.eup.codeopsstudio.pane.FragmentPane;
 import com.eup.codeopsstudio.pane.Pane;
@@ -81,6 +74,14 @@ import com.eup.codeopsstudio.ui.settings.PreferencesFragment;
 import com.eup.codeopsstudio.ui.settings.SettingsPane;
 import com.eup.codeopsstudio.util.Wizard;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
+import com.eup.codeopsstudio.viewmodel.SavedStateViewModel;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.tabs.TabLayout.Tab;
+import com.google.gson.Gson;
+import com.google.gson.internal.LinkedTreeMap;
+import com.google.gson.reflect.TypeToken;
+import com.teckrod.codeopsstudio.common.util.EncodeUtils;
 import io.github.rosemoe.sora.text.Content;
 import java.io.File;
 import java.lang.reflect.Type;
@@ -89,7 +90,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import androidx.lifecycle.Observer;
 import java.util.concurrent.CompletableFuture;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -112,7 +112,6 @@ public class BaseFragment extends Fragment
   protected MainViewModel mMainViewModel;
   private Logger logger;
   private FragmentBaseBinding binding;
-  private List<CodeEditorPane> addedPanes = new ArrayList<>(); // tracking list
   private ContextualCodeEditor editor;
   protected boolean canAutoSave = false;
   private PopupMenu mPopupMenu;
@@ -133,6 +132,8 @@ public class BaseFragment extends Fragment
 
   private Observer<List<Pair<Tab, Pane>>> panesObserver;
   private Observer<Pair<Integer, Pair<Tab, Pane>>> currentPaneObserver;
+  private List<Pair<Tab, Pane>> openedPaneTabs = new ArrayList<>();
+  private SavedStateViewModel mSavedStateViewModel;
 
   public static BaseFragment newInstance() {
     return new BaseFragment();
@@ -147,7 +148,7 @@ public class BaseFragment extends Fragment
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState) {
     super.onSaveInstanceState(outState);
-    outState.putInt("bottom_sheet_state", mBehavior.getState());
+    mSavedStateViewModel.saveActionSheetState(mBehavior.getState());
   }
 
   @Nullable
@@ -162,10 +163,12 @@ public class BaseFragment extends Fragment
 
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+    super.onViewCreated(view, savedInstanceState);
     PreferencesUtils.getDefaultPreferences().registerOnSharedPreferenceChangeListener(this);
     sharedPreferences = PreferencesUtils.getPersistentPanesPreferences();
     mMainViewModel =
         new ViewModelProvider(requireActivity() /*shared activity scope*/).get(MainViewModel.class);
+    mSavedStateViewModel = new ViewModelProvider(requireActivity()).get(SavedStateViewModel.class);
 
     mBehavior = BottomSheetBehavior.from(binding.actionsSheet);
     mBehavior.setGestureInsetBottomIgnored(true);
@@ -188,9 +191,17 @@ public class BaseFragment extends Fragment
     mBehavior.setHalfExpandedRatio(0.3f);
     mBehavior.setFitToContents(false);
 
-    if (savedInstanceState != null) {
-      restoreViewState(savedInstanceState);
-    }
+    mSavedStateViewModel
+        .getActionSheetState()
+        .observe(
+            this,
+            savedState -> {
+              if (savedState != null) {
+                restoreViewState((int) savedState);
+              } else {
+                restoreViewState(BottomSheetBehavior.STATE_COLLAPSED);
+              }
+            });
 
     logger.attach(requireActivity() /*shared activity scope*/);
     binding.tablayout.addOnTabSelectedListener(this);
@@ -199,6 +210,7 @@ public class BaseFragment extends Fragment
     createEmptyPaneWindow();
     restorePersistedPanes();
     addWelcomePane(/* pinned= */ true);
+    invalidateMainMenus();
   }
 
   @Override
@@ -210,19 +222,12 @@ public class BaseFragment extends Fragment
     }
   }
 
-  /**
-   * Callback method to handle the selection of a tab in the TabLayout. Retrieves the associated
-   * Pane for the selected tab.
-   *
-   * @param tab The selected tab.
-   */
   @Override
   public void onTabSelected(@NonNull Tab tab) {
     final int position = tab.getPosition();
-    // Now display the already added pane view {@see #addPane(Pane,boolean)} at this associate
-    // position
+    // display the already added pane view {@see #addPane(Pane,boolean)} at this associate position
     binding.paneContainer.setDisplayedChild(position);
-    var pair = getPair(tab);
+    Pair<Tab, Pane> pair = getPair(tab);
     // mark selected and also for persistency
     pair.second.onSelected();
     // post current pane
@@ -244,24 +249,24 @@ public class BaseFragment extends Fragment
 
   @Override
   public void onTabUnselected(Tab tab) {
-    var pair = getPair(tab);
+    Pair<Tab, Pane> pair = getPair(tab);
     pair.second.onUnselected();
     updateTabs();
   }
 
   @Override
   public void onTabReselected(Tab tab) {
-    var position = tab.getPosition();
-    var pair = getPaneTab(position);
+    int position = tab.getPosition();
+    Pair<Tab, Pane> pair = getPaneTab(position);
     // mark selected and also for persistency
     pair.second.onReselected();
-    var pane = pair.second;
+    Pane pane = pair.second;
 
     showPopupMenu(
         tab.getCustomView(),
         pane,
         menuItem -> {
-          final var id = menuItem.getItemId();
+          final int id = menuItem.getItemId();
           final var title = menuItem.getTitle();
 
           if (title.equals(getString(R.string.pane_close))) {
@@ -333,16 +338,10 @@ public class BaseFragment extends Fragment
     persistPanes();
   }
 
-  /**
-   * Close the selected pane relative to a tab
-   *
-   * @param tab The relative tab of the pane to close
-   */
   @Override
   public void close(Tab tab) {
     for (Pair<Tab, Pane> pair : getPaneTabs()) {
       if (pair.first == tab && !pair.second.isPinned()) {
-        removeCodeEditorPaneFromHistory(getSelectedCodeEditorPane(pair.second));
         binding.tablayout.removeTab(tab);
         binding.paneContainer.removeView(pair.second.getView());
         pair.second.onDestroy();
@@ -361,7 +360,6 @@ public class BaseFragment extends Fragment
     for (int i = max - 1; i >= 0; i--) {
       var pair = getPaneTab(i);
       if (i != keep && !pair.second.isPinned()) {
-        removeCodeEditorPaneFromHistory(getSelectedCodeEditorPane(pair.second));
         binding.tablayout.removeTab(binding.tablayout.getTabAt(i));
         binding.paneContainer.removeView(binding.paneContainer.getChildAt(i));
         pair.second.onDestroy();
@@ -377,7 +375,6 @@ public class BaseFragment extends Fragment
     while (iterator.hasNext()) {
       var pair = iterator.next();
       if (!pair.second.isPinned()) {
-        removeCodeEditorPaneFromHistory(getSelectedCodeEditorPane(pair.second));
         iterator.remove();
         binding.tablayout.removeTab(pair.first);
         binding.paneContainer.removeView(pair.second.getView());
@@ -458,7 +455,6 @@ public class BaseFragment extends Fragment
     while (iterator.hasNext()) {
       var pair = iterator.next();
       if (!(pair.second instanceof WelcomePane)) {
-        removeCodeEditorPaneFromHistory(getSelectedCodeEditorPane(pair.second));
         iterator.remove();
         binding.tablayout.removeTab(pair.first);
         binding.paneContainer.removeView(pair.second.getView());
@@ -469,7 +465,6 @@ public class BaseFragment extends Fragment
     binding.tablayout.requestLayout();
   }
 
-  /** Updates all the pane tabs. */
   public void updateTabs() {
     updateTabs(false);
   }
@@ -554,7 +549,6 @@ public class BaseFragment extends Fragment
     binding.tablayout.addTab(tab, false);
 
     // Add the pane and its corresponding tab to the list of editors
-    // var pair = new Pair<>(tab, pane);
     var pair = Pair.create(tab, pane);
     addPaneTab(pair);
 
@@ -582,15 +576,16 @@ public class BaseFragment extends Fragment
         var tab = pair.first;
         if (tab != null) {
           if (!tab.isSelected()) {
-           // select tab in parent
-           binding.tablayout.selectTab(tab);
-           mMainViewModel.setDrawerState(false);
+            // select tab in parent
+            binding.tablayout.selectTab(tab);
+            mMainViewModel.setDrawerState(false);
           } else {
-           /**
-            * v0.0.1: Drawer didn't close when @see #addSettings was invoked with the settings pane-tab selected.
-            * Fixed in v0.0.2: Drawer now closes when the settings pane-tab is selected.
-            */
-           mMainViewModel.setDrawerState(false);
+            /**
+             * v0.0.1: Drawer didn't close when @see #addSettings was invoked with the settings
+             * pane-tab selected. Fixed in v0.0.2: Drawer now closes when the settings pane-tab is
+             * selected.
+             */
+            mMainViewModel.setDrawerState(false);
           }
         }
       }
@@ -659,6 +654,7 @@ public class BaseFragment extends Fragment
   }
 
   public void updateUI(List<Pair<Tab, Pane>> paneTabs) {
+    openedPaneTabs = paneTabs;
     if (paneTabs.isEmpty()) {
       // hide tabs as they are not needed
       binding.tablayout.setVisibility(View.GONE);
@@ -829,16 +825,14 @@ public class BaseFragment extends Fragment
             isSaved -> {
               AsyncTask.runOnUiThread(
                   () -> {
-                    if (isSaved) {
-                      logger.d(LOG_TAG, "Panes persisted");
-                    } else {
-                      logger.d(LOG_TAG, "Failed to persist panes properly");
+                    if (!isSaved) {
+                      logger.w(LOG_TAG, "Failed to persist panes properly");
                     }
                   });
             })
         .exceptionally(
             ex -> {
-              logger.e(LOG_TAG, "Exception during panes persistence" + ex.getLocalizedMessage());
+              logger.e(LOG_TAG, "Exception during panes persistence : " + ex.getLocalizedMessage());
               return null;
             });
   }
@@ -1015,10 +1009,10 @@ public class BaseFragment extends Fragment
                   return codeEditorPane.getArguments().get("editor_content").toString();
                 },
                 (result) -> {
-                  // null or empty persisted content default to the read editor file
+                  // if persisted content is null or empty default to the read editor file
                   if (!Wizard.isEmpty(result)) {
                     codeEditorPane.getEditor().setText(result);
-                    // mark persisted content a)s modified
+                    // mark persisted content as modified
                     codeEditorPane.setModified(true);
 
                     int left_column =
@@ -1127,7 +1121,7 @@ public class BaseFragment extends Fragment
       pane.setUUID(uuid);
       return pane;
     } catch (RuntimeException e) {
-      ToastUtils.showLong(e.getLocalizedMessage());
+      IdeApplication.toastShort(e.getLocalizedMessage());
     }
     return null;
   }
@@ -1148,8 +1142,7 @@ public class BaseFragment extends Fragment
     updateTabs(); // update all tabs
   }
 
-  private void restoreViewState(@NonNull Bundle state) {
-    int behaviorState = state.getInt("bottom_sheet_state", BottomSheetBehavior.STATE_COLLAPSED);
+  private void restoreViewState(int behaviorState) {
     mMainViewModel.setBottomSheetState(behaviorState);
     Bundle floatOffset = new Bundle();
     floatOffset.putFloat("offset", behaviorState == BottomSheetBehavior.STATE_EXPANDED ? 1 : 0f);
@@ -1166,12 +1159,6 @@ public class BaseFragment extends Fragment
       addWebViewPane(file);
     } else {
       addCodeEditorPane(file);
-    }
-  }
-
-  private void removeCodeEditorPaneFromHistory(CodeEditorPane currentEditor) {
-    if (currentEditor != null) {
-      addedPanes.removeIf(any -> currentEditor.getFilePath().equals(any.getFilePath()));
     }
   }
 
@@ -1212,7 +1199,7 @@ public class BaseFragment extends Fragment
     selectPaneInTabLayout(webViewPane);
     return webViewPane;
   }
-  
+
   public CodeEditorPane addCodeEditorPane(@NonNull File file) {
     return addCodeEditorPane(file, true);
   }
@@ -1220,22 +1207,28 @@ public class BaseFragment extends Fragment
   public CodeEditorPane addCodeEditorPane(@NonNull File file, boolean select) {
     var tabName = file.getName();
     CodeEditorPane codeEditor = null;
-    // Check if the code editor pane has already been added
-    for (CodeEditorPane editorPane : addedPanes) {
-      if (editorPane.getFile().equals(file)) {
-        codeEditor = editorPane;
-        break;
+
+    // Check if the code editor pane has previously been opened
+    for (var pair : openedPaneTabs) {
+      Pane openedPane = pair.second;
+      if (openedPane != null) {
+        CodeEditorPane openedEditorPane = getSelectedCodeEditorPane(openedPane);
+        if (openedEditorPane != null) {
+          if (openedEditorPane.getFile().equals(file)) {
+            codeEditor = openedEditorPane;
+            break;
+          }
+        }
       }
     }
-    // The associated code editor pane is not found, create a new one.
+
+    // The associated code editor pane was not found.
     if (codeEditor == null) {
       codeEditor = new CodeEditorPane(requireContext(), tabName);
       codeEditor.setFile(file);
       addPane(codeEditor, select);
-      addedPanes.add(codeEditor); // Track the added editor pane
     } else {
-      // Select pane tab since file is already opened in code editor pane
-      selectPaneInTabLayout(codeEditor);
+      selectPaneInTabLayout(codeEditor); // found
     }
     updateTabs();
     return codeEditor;
@@ -1458,7 +1451,8 @@ public class BaseFragment extends Fragment
   }
 
   private void invalidateMainMenus() {
-    // In the child fragment
+    // requireActivity().invalidateMenu();
+
     MainFragment mainFragment =
         (MainFragment)
             requireActivity().getSupportFragmentManager().findFragmentByTag(MainFragment.TAG);

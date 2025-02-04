@@ -5,7 +5,7 @@ LICENSE_HEADER_NON_XML="/*******************************************************
  * This file is part of CodeOps Studio.
  * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -32,7 +32,7 @@ LICENSE_HEADER_XML="<?xml version=\"1.0\" encoding=\"utf-8\"?>
  ~ This file is part of CodeOps Studio.
  ~ CodeOps Studio - Code anywhere anytime
  ~ https://github.com/euptron/CodeOps-Studio
- ~ Copyright (C) 2024 EUP
+ ~ Copyright (C) 2024-2025 EUP
  ~ 
  ~ This program is free software: you can redistribute it and/or modify
  ~ it under the terms of the GNU General Public License as published by

@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,10 +20,12 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
+ 
+package com.eup.codeopsstudio.ui.explore;
 
-package com.eup.codeopsstudio.ui.explore.template;
-
-import com.blankj.utilcode.util.ToastUtils;
+import androidx.activity.result.ActivityResultRegistry;
+import androidx.core.util.Pair;
+import com.eup.codeopsstudio.IdeApplication;
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 
 import android.os.Bundle;
@@ -39,8 +41,9 @@ import androidx.annotation.WorkerThread;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.PreferenceManager;
 import androidx.transition.TransitionManager;
-import com.eup.codeopsstudio.listeners.FileActionListener;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.observers.ContextualLifecycleObserver;
+import com.eup.codeopsstudio.viewmodel.FileViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
@@ -50,11 +53,8 @@ import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.common.util.TextWatcherAdapter;
 import com.eup.codeopsstudio.databinding.FragmentTemplateBinding;
-import com.eup.codeopsstudio.logging.Logger;
 import com.eup.codeopsstudio.res.R;
-import com.eup.codeopsstudio.ui.explore.template.adapters.ProjectTemplateAdapter;
-import com.eup.codeopsstudio.ui.explore.template.models.ProjectTemplateModel;
-import com.eup.codeopsstudio.util.BaseUtil;
+import com.eup.codeopsstudio.models.template.ProjectTemplateModel;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
 import java.io.File;
 import java.io.IOException;
@@ -63,9 +63,10 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.eup.codeopsstudio.adapters.template.ProjectTemplateAdapter;
 import org.apache.commons.io.FileUtils;
 
-public class TemplateFragment extends BottomSheetDialogFragment implements FileActionListener {
+public class TemplateFragment extends BottomSheetDialogFragment {
 
   public static final String LOG_TAG = "TemplateFragment";
   private boolean previous; // used for backward navigation
@@ -82,6 +83,7 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
         }
       };
   private ContextualLifecycleObserver lifecycleObserver;
+  private FileViewModel fileViewModel;
 
   public static TemplateFragment newInstance() {
     return new TemplateFragment();
@@ -90,9 +92,14 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    mainViewModel =
-        new ViewModelProvider(requireActivity() /*shared activity scope*/).get(MainViewModel.class);
     logger = new Logger(Logger.LogClass.IDE);
+    mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    fileViewModel = new ViewModelProvider(requireActivity()).get(FileViewModel.class);
+
+    final ActivityResultRegistry resultRegistry = requireActivity().getActivityResultRegistry();
+    lifecycleObserver =
+        new ContextualLifecycleObserver(getContext(), resultRegistry, getActivity());
+    getLifecycle().addObserver(lifecycleObserver);
   }
 
   @Override
@@ -101,10 +108,12 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
       @Nullable ViewGroup viewgroup,
       @Nullable Bundle savedInstanceState) {
     binding = FragmentTemplateBinding.inflate(inflater, viewgroup, false);
+
     logger.attach(this);
     requireActivity()
         .getOnBackPressedDispatcher()
         .addCallback(getViewLifecycleOwner(), onBackPressedCallback);
+
     binding.footer.finish.setVisibility(View.GONE);
     binding.footer.finish.setOnClickListener(this::navigateNext);
     binding.footer.previous.setOnClickListener(v -> navigatePrevious());
@@ -116,11 +125,12 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
 
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-    this.lifecycleObserver =
-        new ContextualLifecycleObserver(
-            requireContext(), requireActivity().getActivityResultRegistry(), this);
+    super.onViewCreated(view, savedInstanceState);
     loadTemplates();
     binding.footer.previous.setVisibility(View.GONE);
+
+    fileViewModel.monitorMessages(getViewLifecycleOwner(), this::logFileSelectionError);
+    fileViewModel.observePickedFolders(getViewLifecycleOwner(), this::handlePickedFolder);
   }
 
   @Override
@@ -135,8 +145,7 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
     onBackPressedCallback.setEnabled(false);
   }
 
-  @Override
-  public void onFolderPicked(File file) {
+  private void handlePickedFolder(File file) {
     if (file != null) {
       String folderPath = file.getAbsolutePath();
       mSaveLocationLayout.getEditText().setText(folderPath);
@@ -144,18 +153,11 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
     }
   }
 
-  @Override
-  public void onFilePicked(@NonNull File file) {
-    // No-op
-  }
+  private void logFileSelectionError(Pair<Exception, String> pair) {
+    String message = pair.second;
 
-  @Override
-  public void onCreateFile(@NonNull File file) {
-    // No-op
-  }
+    if (message == null) return;
 
-  @Override
-  public void onActionFailed(@NonNull String message) {
     logger.e(
         LOG_TAG,
         getString(R.string.folder_selection_error)
@@ -374,7 +376,7 @@ public class TemplateFragment extends BottomSheetDialogFragment implements FileA
             requireActivity()
                 .runOnUiThread(
                     () -> {
-                      ToastUtils.showLong(e.getMessage());
+                      IdeApplication.toastLong(e.getMessage());
                       logger.e(
                           LOG_TAG,
                           getString(R.string.project_creation_fail)

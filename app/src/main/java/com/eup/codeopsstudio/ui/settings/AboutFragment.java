@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,9 +21,10 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.ui.settings;
+package com.eup.codeopsstudio.ui.settings;
 
 import android.content.Intent;
+import androidx.annotation.Nullable;
 import com.google.android.gms.oss.licenses.OssLicensesMenuActivity;
 import static com.eup.codeopsstudio.ui.settings.api.AboutAdapter.CHECK_UPDATE;
 import static com.eup.codeopsstudio.ui.settings.api.AboutAdapter.DOCUMENTATION;
@@ -42,7 +43,13 @@ import com.eup.codeopsstudio.databinding.FragmentAboutBinding;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.ui.settings.api.AboutAdapter;
 import com.eup.codeopsstudio.util.BaseUtil;
+import com.google.android.material.transition.MaterialSharedAxis;
 
+/**
+ * Activity component resonsible for the about screen.
+ *
+ * @author EUP
+ */
 public class AboutFragment extends Fragment {
   public static final String TAG = AboutFragment.class.getSimpleName();
   private FragmentAboutBinding binding;
@@ -52,13 +59,20 @@ public class AboutFragment extends Fragment {
   }
 
   @Override
+  public void onCreate(@Nullable Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setEnterTransition(new MaterialSharedAxis(MaterialSharedAxis.X, false));
+    setExitTransition(new MaterialSharedAxis(MaterialSharedAxis.X, true));
+  }
+
+  @Override
   public View onCreateView(
       @NonNull LayoutInflater inflater, ViewGroup viewgroup, Bundle savedInstanceState) {
     binding = FragmentAboutBinding.inflate(inflater, viewgroup, false);
     return binding.getRoot();
   }
-  
-   @Override
+
+  @Override
   public void onViewCreated(View view, Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
     var adapter = new AboutAdapter(requireActivity());
@@ -66,14 +80,12 @@ public class AboutFragment extends Fragment {
 
     adapter.setOnItemClickListener(
         (items, pos) -> {
-          // TODO: Show animation screen based @ app version...sim to android API ver
           if (pos == VISIT_WEBSITE) {
             BaseUtil.openUrlOutsideActivity(Constants.WEBSITE_URL);
           } else if (pos == SOCIALS) {
-            // TODO: Show social handler dialog
             CharSequence[] choices = getResources().getStringArray(R.array.social_handles);
-            CharSequence[] choicesIndex =
-                getResources().getStringArray(R.array.social_handles_index);
+            CharSequence[] choicesIndex = getResources().getStringArray(R.array.social_handles_index);
+
             new MaterialAlertDialogBuilder(getContext())
                 .setItems(
                     choices,
@@ -88,18 +100,16 @@ public class AboutFragment extends Fragment {
                 .setCancelable(true)
                 .show();
           } else if (pos == OPEN_SOURCE_LICENCES) {
-            // When the user selects an option to see the licenses:
-            startActivity(new Intent(requireContext(), OssLicensesMenuActivity.class));
             OssLicensesMenuActivity.setActivityTitle(getString(R.string.open_source_licences));
+            startActivity(new Intent(requireContext(), OssLicensesMenuActivity.class));
           } else if (pos == CHECK_UPDATE) {
             BaseUtil.openUrlOutsideActivity(Constants.CHECK_UPDATE_URL);
           } else if (pos == DOCUMENTATION) {
             BaseUtil.openUrlOutsideActivity(Constants.DOCUMENTATION_URL);
           }
         });
-        
   }
-  
+
   @Override
   public void onDestroyView() {
     super.onDestroyView();

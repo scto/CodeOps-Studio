@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,10 +20,12 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.editor.code;
 
 import static android.content.SharedPreferences.OnSharedPreferenceChangeListener;
+import androidx.documentfile.provider.DocumentFile;
+import com.eup.codeopsstudio.MainActivity;
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 
 import android.content.Context;
@@ -35,7 +37,8 @@ import android.view.MenuItem;
 import android.view.View;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.annotation.NonNull;
-import com.blankj.utilcode.util.KeyboardUtils;
+import com.eup.codeopsstudio.domain.events.EditorModificationEvent;
+import com.eup.codeopsstudio.util.BaseUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.util.FileUtil;
@@ -45,8 +48,7 @@ import com.eup.codeopsstudio.databinding.LayoutCodeEditorBinding;
 import com.eup.codeopsstudio.editor.ContextualCodeEditor;
 import com.eup.codeopsstudio.editor.event.IndexingEvent;
 import com.eup.codeopsstudio.editor.langs.textmate.provider.JsonLanguageInfoProvider;
-import com.eup.codeopsstudio.events.EditorModificationEvent;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.res.databinding.LayoutDialogTextInputBinding;
@@ -83,7 +85,7 @@ import org.greenrobot.eventbus.EventBus;
  * </ol>
  *
  * @see Pane
- * @version 0.0.1
+ * @version 0.0.5
  * @author EUP
  */
 public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeListener {
@@ -113,6 +115,7 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
   @Override
   public View onCreateView() {
     binding = LayoutCodeEditorBinding.inflate(LayoutInflater.from(getContext()));
+    var resultRegistry = requireActivity().getActivityResultRegistry();
     return binding.getRoot();
   }
 
@@ -181,7 +184,6 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
         updateCrumbPanelVisibility();
         break;
       case SharedPreferenceKeys.KEY_CODE_EDITOR_AUTO_COMPLETE:
-        /*invoke to reapply auto complete config*/
         refreshEditorLanguageSyntax(PreferencesUtils.enableAutoComplete());
         break;
     }
@@ -253,7 +255,7 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
           PreferencesUtils.enableAutoComplete(),
           PreferencesUtils.enableBracketAutoClosing());
     } catch (Exception e) {
-      logger.e(LOG_TAG, "Failed to load editor language configurations");
+      logger.w(LOG_TAG, "Failed to load editor language configurations");
       // logger.d(e.getLocalizedMessage());
     }
   }
@@ -320,14 +322,14 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
   }
 
   private boolean onMenuItemClick(MenuItem item) {
-    var isChecked = item.isChecked();
+    boolean isChecked = item.isChecked();
     item.setChecked(!isChecked);
 
-    var itemId = item.getItemId();
-    var regexId = R.id.search_option_regex;
-    var wholeWordId = R.id.search_option_whole_word;
-    var matchCaseId = R.id.search_option_match_case;
-    var closeId = R.id.close_search_options;
+    final int itemId = item.getItemId();
+    final int regexId = R.id.search_option_regex;
+    final int wholeWordId = R.id.search_option_whole_word;
+    final int matchCaseId = R.id.search_option_match_case;
+    final int closeId = R.id.close_search_options;
 
     if (itemId == regexId) {
       selectedItem = isChecked ? -1 : regexId;
@@ -352,11 +354,11 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
     }
 
     searchOptions = new EditorSearcher.SearchOptions(searchType, ignoreCase);
-    tryCommitSearch();
+    commitSearch();
     return true;
   }
 
-  private void tryCommitSearch() {
+  private void commitSearch() {
     if (isStoppingSearch) return;
 
     var qurey = binding.searchPanel.searchInput.getEditableText();
@@ -422,7 +424,7 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
           @Override
           public void afterTextChanged(Editable s) {
             if (!isStoppingSearch) {
-              tryCommitSearch();
+              commitSearch();
             }
           }
         });
@@ -432,6 +434,7 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
         (event, data) -> {
           updatePositionText();
         });
+
     binding.editor.subscribeEvent(
         ContentChangeEvent.class,
         (event, data) -> {
@@ -523,7 +526,7 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
       isStoppingSearch = false;
       binding.editor.getSearcher().stopSearch();
       binding.searchPanel.getRoot().setVisibility(View.VISIBLE);
-      KeyboardUtils.showSoftInput(binding.searchPanel.searchInput);
+      BaseUtil.showSoftInput(binding.searchPanel.searchInput);
     } else {
       isStoppingSearch = true;
       binding.editor.getSearcher().stopSearch();
@@ -615,18 +618,15 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
   }
 
   /**
-   * Clear persisted content {@see BaseFragment#. } for how the {@code CodeEditorPane} contents are
-   * persisted
+   * Clear persisted content {@see BaseFragment} for how the editor contents are persisted
    *
    * @param recreateIfDeleted recreates the editor file incase it was deleted
    */
   public void saveEditor(boolean recreateIfDeleted) {
-
     AsyncTask.runNonCancelable(
         () -> {
           if (recreateIfDeleted && !mEditorFile.exists()) mEditorFile.createNewFile();
-
-          writeEditorContentToFile();
+          saveEditorContent(mEditorFile, binding.editor.getText().toString());
           return null;
         },
         (result, throwable) -> {
@@ -643,11 +643,9 @@ public class CodeEditorPane extends Pane implements OnSharedPreferenceChangeList
         });
   }
 
-  private void writeEditorContentToFile() throws IOException {
-    FileUtils.writeStringToFile(
-        mEditorFile,
-        binding.editor.getText().toString(),
-        EncodingDetector.getEncoding(PreferencesUtils.getDefaultFileEncoding()));
+  private void saveEditorContent(File file, String content) throws IOException {
+    Charset encoding = EncodingDetector.getEncoding(PreferencesUtils.getDefaultFileEncoding());
+    FileUtils.writeStringToFile(file, content, encoding);
     setModified(false);
   }
 }

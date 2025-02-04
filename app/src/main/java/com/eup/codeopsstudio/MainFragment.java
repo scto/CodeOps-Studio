@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -24,20 +24,11 @@
 package com.eup.codeopsstudio;
 
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
-import static com.eup.codeopsstudio.common.models.Document.MimeType.*;
+import static com.eup.codeopsstudio.common.models.MetaDocument.MimeType.*;
 
-import android.Manifest;
-import android.annotation.SuppressLint;
-import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.drawable.InsetDrawable;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.Settings;
-import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -46,8 +37,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -55,29 +44,24 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.view.menu.MenuBuilder;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.core.content.ContextCompat;
 import androidx.core.util.Pair;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
-import com.blankj.utilcode.util.KeyboardUtils;
-import com.blankj.utilcode.util.ToastUtils;
 import com.eup.codeopsstudio.models.user.User;
+import com.eup.codeopsstudio.viewmodel.FileViewModel;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
-import com.eup.codeopsstudio.common.models.BaseEvent;
 import com.eup.codeopsstudio.common.util.Archive;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.common.util.SDKUtil;
 import com.eup.codeopsstudio.common.util.SDKUtil.API;
 import com.eup.codeopsstudio.databinding.FragmentMainBinding;
-import com.eup.codeopsstudio.events.CurrentPaneEvent;
-import com.eup.codeopsstudio.listeners.FileActionListener;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.domain.events.CurrentPaneEvent;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.observers.ContextualLifecycleObserver;
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
@@ -85,18 +69,16 @@ import com.eup.codeopsstudio.res.databinding.LayoutDialogTextInputBinding;
 import com.eup.codeopsstudio.ui.AllowChildInterceptDrawerLayout;
 import com.eup.codeopsstudio.ui.editor.code.CodeEditorPane;
 import com.eup.codeopsstudio.ui.editor.panes.WebViewPane;
-import com.eup.codeopsstudio.events.EditorModificationEvent;
+import com.eup.codeopsstudio.domain.events.EditorModificationEvent;
 import com.eup.codeopsstudio.util.Wizard;
 import com.eup.codeopsstudio.util.BaseUtil;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
-import androidx.core.app.ActivityCompat;
+import androidx.activity.result.ActivityResultRegistry;
 
 /**
  * Foundational ui
@@ -108,25 +90,22 @@ import androidx.core.app.ActivityCompat;
  * @author EUP
  */
 public class MainFragment extends Fragment
-    implements FileActionListener,
-        SharedPreferences.OnSharedPreferenceChangeListener,
-        MenuProvider {
+    implements SharedPreferences.OnSharedPreferenceChangeListener, MenuProvider {
 
+  private static final String LOG_TAG = "CoreUI";
+  private static final int MENU_ICON_MARGIN = 8;
   public static final String TAG = MainFragment.class.getSimpleName();
+
   private FragmentMainBinding binding;
   private CoordinatorLayout mainLayout;
-  private View mRoot;
+  private View rootView;
   private Logger logger;
-  private ActivityResultLauncher<String[]> mPermissionLauncher;
-  private final ActivityResultContracts.RequestMultiplePermissions mPermissionsContract =
-      new ActivityResultContracts.RequestMultiplePermissions();
   private MainViewModel mMainViewModel;
-  private static final String LOG_TAG = "CoreUI";
   private Wizard wizard;
-  private ContextualLifecycleObserver mLifecycleObserver;
-  private static final int MENU_ICON_MARGIN = 8;
+  private ContextualLifecycleObserver lifeCycleObserver;
   private Pair<Integer, Pane> currentPanePair = Pair.create(-1, null);
   private OnBackPressedCallback onBackPressedCallback;
+  private FileViewModel fileViewModel;
 
   @VisibleForTesting
   public static MainFragment newInstance() {
@@ -142,9 +121,16 @@ public class MainFragment extends Fragment
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    mMainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
     wizard = new Wizard(requireContext());
     logger = new Logger(Logger.LogClass.IDE);
+
+    mMainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    fileViewModel = new ViewModelProvider(requireActivity()).get(FileViewModel.class);
+
+    final ActivityResultRegistry resultRegistry = requireActivity().getActivityResultRegistry();
+    lifeCycleObserver =
+        new ContextualLifecycleObserver(getContext(), resultRegistry, getActivity());
+    getLifecycle().addObserver(lifeCycleObserver);
   }
 
   @Nullable
@@ -154,24 +140,29 @@ public class MainFragment extends Fragment
       @Nullable ViewGroup container,
       @Nullable Bundle savedInstanceState) {
     binding = FragmentMainBinding.inflate(inflater, container, false);
-    mRoot = binding.getRoot();
-    // Set toolbar as support action bar
+    rootView = binding.getRoot();
     ((AppCompatActivity) requireActivity()).setSupportActionBar(binding.toolbar);
     binding.toolbar.setNavigationIcon(R.drawable.ic_menu);
-    return mRoot;
+    return rootView;
   }
 
   @Override
   @MainThread
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    requireActivity().addMenuProvider(this, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
-    mLifecycleObserver =
-        new ContextualLifecycleObserver(
-            requireContext(), requireActivity().getActivityResultRegistry(), this);
-    
-    getLifecycle().addObserver(mLifecycleObserver);
     logger.attach(requireActivity());
+    getActivity().addMenuProvider(this, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+    ((MainActivity) getActivity()).ensureStoragePermissionGranted();
+
+    if (PreferencesUtils.canShareAnynomousStatistics()) User.registerSession();
+
+    if (((MainActivity) getActivity()).isStoragePermissionGranted()) checkPlugins();
+
+    mMainViewModel.getToolbarTitle().observe(getViewLifecycleOwner(), binding.toolbar::setTitle);
+    mMainViewModel
+        .getToolbarSubTitle()
+        .observe(getViewLifecycleOwner(), binding.toolbar::setSubtitle);
+
     onBackPressedCallback =
         new OnBackPressedCallback(/* enabled= */ false) {
           @Override
@@ -181,65 +172,43 @@ public class MainFragment extends Fragment
               webViewPane.getWebView().goBack();
               return;
             }
-            if (mRoot instanceof AllowChildInterceptDrawerLayout) {
-              //noinspection ConstantConditions
+            if (rootView instanceof AllowChildInterceptDrawerLayout) {
               if (mMainViewModel.getDrawerState().getValue()) {
                 mMainViewModel.setDrawerState(false);
               } else {
-                // TODO: showExitDialog
+                // TODO: show exit dialog
               }
             }
           }
         };
-    requireActivity().getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
-    KeyboardUtils.registerSoftInputChangedListener(requireActivity(), __ -> invalidateMenu());
+
+    getActivity().getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
 
     if (savedInstanceState != null) {
       restoreViewState(savedInstanceState);
     }
 
-    if (PreferencesUtils.canShareAnynomousStatistics()) {
-      User.registerSession();
-    } 
-
-    openLastOpenedProject();
-
-    mPermissionLauncher =
-        registerForActivityResult(
-            mPermissionsContract,
-            isGranted -> {
-              if (isGranted.containsValue(false)) {
-                new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.storage_permission_denied)
-                    .setMessage(R.string.storage_permission_denial_prompt)
-                    .setPositiveButton(
-                        R.string.storage_permission_request_again,
-                        (d, which) -> {
-                          requestStoragePermission(true);
-                        })
-                    .setNegativeButton(
-                        R.string.exit,
-                        (d, which) -> {
-                          requireActivity().finishAffinity();
-                          System.exit(0);
-                        })
-                    .setCancelable(false)
-                    .show();
-              } else {
-                checkPlugins();
-              }
-            });
-    checkStoragePermission();
-
-    if (mRoot instanceof AllowChildInterceptDrawerLayout) {
-      var drawerLayout = (AllowChildInterceptDrawerLayout) mRoot;
+    if (rootView instanceof AllowChildInterceptDrawerLayout) {
+      var drawerLayout = (AllowChildInterceptDrawerLayout) rootView;
 
       mainLayout = (CoordinatorLayout) binding.mainLayout;
       mMainViewModel.setDrawerInstance(true);
 
+      mMainViewModel
+          .getDrawerState()
+          .observe(
+              getViewLifecycleOwner(),
+              isOpen -> {
+                if (isOpen) {
+                  drawerLayout.openDrawer(binding.navView);
+                } else {
+                  drawerLayout.closeDrawer(binding.navView);
+                }
+              });
+
       binding.toolbar.setNavigationOnClickListener(
           v -> {
-            if (mRoot instanceof AllowChildInterceptDrawerLayout) {
+            if (rootView instanceof AllowChildInterceptDrawerLayout) {
               if (drawerLayout.isDrawerOpen(binding.navView)) {
                 mMainViewModel.setDrawerState(false);
               } else if (!drawerLayout.isDrawerOpen(binding.navView)) {
@@ -268,55 +237,57 @@ public class MainFragment extends Fragment
             }
           });
     } else {
-      /**
-       * Device with large screens do not use the {@code AllowChildInterceptDrawerLayout}
-       *
-       * @see EmtpyPaneWindow
-       */
+      // Device with large screens do not use the AllowChildInterceptDrawerLayout
       mMainViewModel.setDrawerInstance(false);
       binding.toolbar.setNavigationIcon(null);
     }
-    mMainViewModel.getToolbarTitle().observe(getViewLifecycleOwner(), binding.toolbar::setTitle);
-    mMainViewModel
-        .getToolbarSubTitle()
-        .observe(getViewLifecycleOwner(), binding.toolbar::setSubtitle);
 
-    if (mRoot instanceof AllowChildInterceptDrawerLayout) {
-      var drawerLayout = (AllowChildInterceptDrawerLayout) mRoot;
-      mMainViewModel
-          .getDrawerState()
-          .observe(
-              getViewLifecycleOwner(),
-              isOpen -> {
-                if (isOpen) {
-                  drawerLayout.openDrawer(binding.navView);
-                } else {
-                  drawerLayout.closeDrawer(binding.navView);
-                }
-              });
-    }
-    mMainViewModel
-        .canRequestStoragePermission()
-        .observe(getViewLifecycleOwner(), this::requestStoragePermission);
+    BaseUtil.registerSoftInputChangedListener(requireActivity(), __ -> invalidateMenu());
+
+    openLastOpenedProject();
+
+    fileViewModel.monitorMessages(
+        getViewLifecycleOwner(),
+        observer -> {
+          if (observer != null) {
+            logger.e(LOG_TAG, observer.second);
+          }
+        });
+
+    fileViewModel.observePickedFiles(
+        getViewLifecycleOwner(),
+        file -> {
+          if (file != null && file.getPath() != null) {
+            if (Wizard.getMimeType(requireContext(), file).equals(ZIP.toString())
+                || file.getName().endsWith(".zip")) {
+              mMainViewModel.setZipFile(file);
+            } else {
+              openFileInPane(file);
+            }
+          }
+        });
+
+    fileViewModel.observePickedFolders(
+        getViewLifecycleOwner(),
+        file -> {
+          if (file != null && file.getPath() != null) {
+            mMainViewModel.setTreeViewFragmentTreeDir(file);
+          }
+        });
   }
 
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState) {
-    if (mRoot instanceof AllowChildInterceptDrawerLayout) {
+    if (rootView instanceof AllowChildInterceptDrawerLayout) {
       outState.putBoolean(
           "start_drawer_state",
-          ((AllowChildInterceptDrawerLayout) mRoot).isDrawerOpen(GravityCompat.START));
+          ((AllowChildInterceptDrawerLayout) rootView).isDrawerOpen(GravityCompat.START));
     }
     super.onSaveInstanceState(outState);
   }
 
-  /**
-   * Restore view state via bundle
-   *
-   * @param state The bundle
-   */
   private void restoreViewState(@NonNull Bundle state) {
-    if (mRoot instanceof AllowChildInterceptDrawerLayout) {
+    if (rootView instanceof AllowChildInterceptDrawerLayout) {
       boolean drawerState = state.getBoolean("start_drawer_state", false);
       mMainViewModel.setDrawerState(drawerState);
     }
@@ -331,28 +302,15 @@ public class MainFragment extends Fragment
   public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
     menuInflater.inflate(R.menu.main_menu, menu);
     if (menu instanceof MenuBuilder) {
-      MenuBuilder menuBuilder = (MenuBuilder) menu;
+      var menuBuilder = (MenuBuilder) menu;
       menuBuilder.setOptionalIconsVisible(true);
-      
+
       for (MenuItem item : menuBuilder.getVisibleItems()) {
-        int iconMarginPx =
-            (int)
-                TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP,
-                    MENU_ICON_MARGIN,
-                    getResources().getDisplayMetrics());
+        int iconMarginPx = BaseUtil.dp(MENU_ICON_MARGIN);
 
         if (item.getIcon() != null) {
           if (SDKUtil.isGreaterThan(API.ANDROID_5)) {
             item.setIcon(new InsetDrawable(item.getIcon(), iconMarginPx, 0, iconMarginPx, 0));
-          } else {
-            item.setIcon(
-                new InsetDrawable(item.getIcon(), iconMarginPx, 0, iconMarginPx, 0) {
-                  @Override
-                  public int getIntrinsicWidth() {
-                    return getIntrinsicHeight() + iconMarginPx + iconMarginPx;
-                  }
-                });
           }
         }
       }
@@ -408,31 +366,6 @@ public class MainFragment extends Fragment
     }
   }
 
-  // File Action Listener
-  @Override
-  public void onFolderPicked(@NonNull File file) {
-    mMainViewModel.setTreeViewFragmentTreeDir(file);
-  }
-
-  @Override
-  public void onFilePicked(@NonNull File file) {
-    if(Wizard.getMimeType(requireContext(),file).equals(ZIP.toString())||file.getName().endsWith(".zip")) {
-      mMainViewModel.setZipFile(file);
-    } else {
-      openFileInPane(file);
-    }
-  }
-
-  @Override
-  public void onCreateFile(@NonNull File file) {
-    openFileInPane(file);
-  }
-
-  @Override
-  public void onActionFailed(@NonNull String message) {
-    logger.e(LOG_TAG, message);
-  }
-
   @Subscribe(threadMode = ThreadMode.MAIN)
   public void onEditorModificationEvent(EditorModificationEvent event) {
     invalidateMenu();
@@ -440,16 +373,14 @@ public class MainFragment extends Fragment
 
   @Subscribe(threadMode = ThreadMode.MAIN)
   public void onCurrentPaneChangeEvent(@NonNull CurrentPaneEvent event) {
-    currentPanePair = Pair.create(event.getIndex(), event.getPane());
+    currentPanePair = Pair.create(event.index, event.pane);
   }
 
   @Override
   public void onSharedPreferenceChanged(SharedPreferences pref, String key) {
     switch (key) {
       case SharedPreferenceKeys.KEY_SHARE_STATISTICS:
-        if (PreferencesUtils.canShareAnynomousStatistics()) {
-          User.registerSession();
-        }
+        if (PreferencesUtils.canShareAnynomousStatistics()) User.registerSession();
         break;
     }
   }
@@ -479,7 +410,7 @@ public class MainFragment extends Fragment
       menu.findItem(R.id.menu_run).setVisible(Constants.isMarkUp(editorPane.getFile()));
       menu.findItem(R.id.menu_save_file).setEnabled(editorPane.isModified());
       menu.findItem(R.id.menu_read_only_mode).setChecked(editorPane.isReadOnlyMode());
-      // menu.findItem(R.id.?).setEnabled(!KeyboardUtils.isSoftInputVisible(this));
+      // menu.findItem(R.id.?).setEnabled(!BaseUtil.isSoftInputVisible(this));
     } else if (webViewPane != null) {
       menu.setGroupVisible(R.id.group_content_edit, false);
       // code editor search panel
@@ -533,10 +464,10 @@ public class MainFragment extends Fragment
       WebView webView = webViewPane.getWebView();
       if (id == R.id.menu_undo) {
         if (webView.canGoBack()) webView.goBack();
-        else ToastUtils.showShort(getString(R.string.alrt_cannot_go_back));
+        else IdeApplication.toastShort(R.string.alrt_cannot_go_back);
       } else if (id == R.id.menu_redo) {
         if (webView.canGoForward()) webView.goForward();
-        else ToastUtils.showShort(getString(R.string.alrt_cannot_go_forward));
+        else IdeApplication.toastShort(R.string.alrt_cannot_go_forward);
       } else if (id == R.id.menu_zoom) {
         webViewPane.setZoomable(!item.isChecked());
         item.setChecked(!item.isChecked());
@@ -597,42 +528,24 @@ public class MainFragment extends Fragment
     invalidateMenu();
   }
 
-  /**
-   * Open a directory in TreeViewFragment which is added to the pane system
-   *
-   * @param dir the directory to be opened
-   */
   public void openFolderInTreeViewFragment(File dir) {
     // BaseFragment performs sanity check for invalid files
     mMainViewModel.setTreeViewFragmentTreeDir(dir);
     invalidateMenu();
   }
 
-  /*
-   * Open file manager to select folder
-   */
   public void openFolderFromManager() {
-    if (mLifecycleObserver != null) mLifecycleObserver.pickFolder();
+    if (lifeCycleObserver != null) lifeCycleObserver.pickFolder();
   }
 
-  /*
-   * Open file manager to select file
-   */
   public void openFileFromManager() {
-    if (mLifecycleObserver != null) mLifecycleObserver.pickFile();
+    if (lifeCycleObserver != null) lifeCycleObserver.pickFile();
   }
-  
-   /*
-   * Open zip file manager to select file
-   */
+
   public void openZipFileFromManager() {
-    if (mLifecycleObserver != null) mLifecycleObserver.pickZipFile();
+    if (lifeCycleObserver != null) lifeCycleObserver.pickZipFile();
   }
-  
-  
-  /*
-   * Open file manager to create file
-   */
+
   public void createFileFromManager() {
     var dialogBinding = LayoutDialogTextInputBinding.inflate(LayoutInflater.from(requireContext()));
     var builder = new MaterialAlertDialogBuilder(requireContext());
@@ -646,10 +559,10 @@ public class MainFragment extends Fragment
         (dialog, which) -> {
           var prepName = dialogBinding.tilName.getEditText().getText().toString();
           if (prepName == null || prepName.isEmpty()) {
-            if (mLifecycleObserver != null)
-              mLifecycleObserver.createFile(getString(R.string.untitled));
+            if (lifeCycleObserver != null)
+              lifeCycleObserver.createFile(getString(R.string.untitled));
           } else {
-            if (mLifecycleObserver != null) mLifecycleObserver.createFile(prepName);
+            if (lifeCycleObserver != null) lifeCycleObserver.createFile(prepName);
           }
         });
 
@@ -657,46 +570,6 @@ public class MainFragment extends Fragment
     builder.show();
   }
 
-  private void requestStoragePermission(boolean enabled) {
-    if (enabled) {
-      if (SDKUtil.isAtLeast(API.ANDROID_11)) {
-        Intent intent = new Intent();
-        intent.setAction(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-        Uri uri = Uri.fromParts("package", Wizard.getAppPackageName(requireContext()), null);
-        intent.setData(uri);
-        startActivity(intent);
-        mMainViewModel.setCanRequestStoragePermissionState(false);
-      } else {
-        mMainViewModel.setCanRequestStoragePermissionState(false);
-        mPermissionLauncher.launch(
-            new String[] {
-              Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE
-            });
-      }
-    }
-  }
-
-  @SuppressLint("NewApi")
-  public static boolean isStoragePermissionGranted(Context context) {
-    if (SDKUtil.isAtLeast(API.ANDROID_11)) {
-      return Environment.isExternalStorageManager();
-    } else {
-      return ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-              == PackageManager.PERMISSION_GRANTED
-          && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE)
-              == PackageManager.PERMISSION_GRANTED;
-    }
-  }
-  
-  /* Check storage permission state */
-  private void checkStoragePermission() {
-    if (!isStoragePermissionGranted(requireContext())) {
-      requestStoragePermission(true);
-    } else {
-      checkPlugins();
-    }
-  }
-  
   private void checkPlugins() {
     logger.d(LOG_TAG, getString(R.string.msg_checking_plugins));
     if (!FileUtil.Path.ERUDA_CONSOLE.exists()) {
@@ -712,15 +585,12 @@ public class MainFragment extends Fragment
       }
     }
   }
-  
-  /**
-   * @return ActivityMainBinding
-   */
+
   public FragmentMainBinding getBinding() {
     return this.binding;
   }
 
-  void openLastOpenedProject() {
+  private void openLastOpenedProject() {
 
     if (PreferencesUtils.openLastOpenedProject()) {
       try {

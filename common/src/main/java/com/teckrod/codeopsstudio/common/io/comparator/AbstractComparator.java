@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,32 +20,38 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
+ 
+package com.teckrod.codeopsstudio.common.io.comparator;
 
-package com.eup.codeopsstudio.file;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 
 /**
- * Enumeration of actions performed on file
+ * Abstract {@link Comparator} which provides sorting for typed-object arrays and list
+ *
+ * <p>* @since 1.0.2 (2)
  *
  * @author EUP
  */
-public enum FileAction {
-  CREATE_FILE("Create File"),
-  CREATE_FOLDER("Create Folder"),
-  DELETE_FILE("Delete File"),
-  DELETE_FOLDER("Delete Folder"),
-  RENAME_FILE("Rename File"),
-  RENAME_FOLDER("Rename Folder"),
-  OPEN_FOLDER("Open Folder"),
-  OPEN_FILE("Open File");
+public abstract class AbstractComparator<T extends Object> implements Comparator<T> {
 
-  private final String actionDescription;
+  public T[] sort(final T[] types) {
+    if (types != null) {
+      Arrays.sort(types, this);
+    }
+    return types;
+  }
 
-  FileAction(String actionDescription) {
-    this.actionDescription = actionDescription;
+  public List<T> sort(final List<T> types) {
+    if (types != null) {
+      types.sort(this);
+    }
+    return types;
   }
 
   @Override
   public String toString() {
-    return actionDescription;
+    return getClass().getSimpleName();
   }
 }

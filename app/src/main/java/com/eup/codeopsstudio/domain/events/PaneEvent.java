@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,25 +21,22 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.events;
+package com.eup.codeopsstudio.domain.events;
 
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.common.models.BaseEvent;
 
 /**
  * Event for managing panes
+ *
  * @see MainFragment
  * @see BaseFragment
  */
 public class PaneEvent extends BaseEvent {
 
-  final Pane pane;
-  
+  public final Pane pane;
+
   public PaneEvent(Pane pane) {
     this.pane = pane;
-  }
-  
-  public Pane getPane() {
-    return this.pane;
   }
 }

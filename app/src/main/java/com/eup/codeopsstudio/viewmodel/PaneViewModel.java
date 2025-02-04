@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.viewmodel;
+package com.eup.codeopsstudio.viewmodel;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -40,17 +40,20 @@ import java.util.Objects;
 
 /**
  * View Model to keep a reference to the current and opened pane states in the editor
- * <p> Class is not currently used 
+ *
+ * <p>Class is not currently used
+ *
  * @author EUP
  */
 public class PaneViewModel extends ViewModel {
 
   private MutableLiveData<List<Rap>> rapsLiveData = new MutableLiveData<>(new LinkedList<>());
   public static final Pair<Integer, Rap> INVALID_CURRENT_RAP = Pair.create(-1, null);
-  private MutableLiveData<Pair<Integer, Rap>> currentRandomAccessPane = new MutableLiveData<>(INVALID_CURRENT_RAP);
+  private MutableLiveData<Pair<Integer, Rap>> currentRandomAccessPane =
+      new MutableLiveData<>(INVALID_CURRENT_RAP);
 
   /**
-   * Set the list of {@see Rap} (RandomAccessPanes)  to be opened in the editor.
+   * Set the list of {@see Rap} (RandomAccessPanes) to be opened in the editor.
    *
    * @param randomAccessPanes The list of random access panes to open
    */
@@ -93,9 +96,7 @@ public class PaneViewModel extends ViewModel {
 
   @NonNull
   public List<Rap> getRaps() {
-    return rapsLiveData.getValue() == null
-        ? new LinkedList<>()
-        : rapsLiveData.getValue();
+    return rapsLiveData.getValue() == null ? new LinkedList<>() : rapsLiveData.getValue();
   }
 
   /**
@@ -177,8 +178,7 @@ public class PaneViewModel extends ViewModel {
    * @param lifecycleOwner The lifecycle owner.
    * @param observer The observer.
    */
-  public void observerRaps(
-      LifecycleOwner lifecycleOwner, Observer<List<Rap>> observer) {
+  public void observerRaps(LifecycleOwner lifecycleOwner, Observer<List<Rap>> observer) {
     this.rapsLiveData.observe(lifecycleOwner, observer);
   }
 }

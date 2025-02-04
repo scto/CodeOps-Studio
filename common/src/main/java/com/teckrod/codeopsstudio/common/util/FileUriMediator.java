@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -26,6 +26,7 @@ package com.eup.codeopsstudio.common.util;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
@@ -44,6 +45,7 @@ import com.eup.codeopsstudio.common.util.SDKUtil;
 import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.ArrayList;
 
 /**
  * Utility class to mediate between URIs and Files in the Android filesystem.
@@ -51,6 +53,9 @@ import java.util.Set;
  * <p>This class handles the resolution of a {@code Uri} to actual {@code File}, supporting various
  * storage types such as primary storage, home directory, and external storage devices like SD
  * cards.
+ *
+ * <p>I can't improve this class currently due to my lack of resources, no 100% support for
+ * non-system uri exists here
  *
  * @author EUP
  * @see Cursor
@@ -62,11 +67,11 @@ public class FileUriMediator {
 
   private Uri uri;
   private Context context;
-  private boolean isDirectory, isVirtual = false;
+  private DocumentFile documentFile;
+  private boolean isDirectory, isVirtual, isTreeUri = false;
 
   public static FileUriMediator resolveTree(Uri uri, Context context) {
-    String treeDocID = DocumentsContractCompat.getTreeDocumentId(uri);
-    Uri treeUri = DocumentsContractCompat.buildDocumentUriUsingTree(uri, treeDocID);
+    Uri treeUri = DocumentFile.fromTreeUri(context, uri).getUri();
     return new FileUriMediator(treeUri, context);
   }
 
@@ -88,12 +93,12 @@ public class FileUriMediator {
     this.uri = uri;
     this.context = context;
 
-    DocumentFile documentFile = null;
-
     if (DocumentsContract.isDocumentUri(context, uri)) {
       documentFile = DocumentFile.fromSingleUri(context, uri);
+      isTreeUri = false;
     } else {
       documentFile = DocumentFile.fromTreeUri(context, uri);
+      isTreeUri = true;
     }
 
     if (documentFile != null) {
@@ -110,7 +115,7 @@ public class FileUriMediator {
    *
    * @return File object representing the URI location
    */
-  public File getFile() throws Exception {
+  public File getFile() {
     String authority = getAuthority();
 
     if (isDirectory) {
@@ -188,8 +193,10 @@ public class FileUriMediator {
 
     if (!TextUtils.isEmpty(id)) {
       if (id.startsWith("raw:")) {
-        return new File(id.replaceFirst("raw:", ""));
+        var file = new File(id.replaceFirst("raw:", ""));
+        if (file.exists()) return file;
       } else if (id.startsWith("msf:")) {
+        // Android 11+
         id = getStorageType();
       }
 
@@ -204,17 +211,19 @@ public class FileUriMediator {
         try {
           final Uri contentUri = ContentUris.withAppendedId(Uri.parse(segement), Long.valueOf(id));
           File file = new File(getDataColumn(contentUri));
-          if (file != null) return file;
+          if (file != null && file.exists()) return file;
         } catch (Exception e) {
           // Ignore because in Android 8 and 9 the id is not a number
           File file =
               new File(uri.getPath().replaceFirst("^/document/raw:", "").replaceFirst("^raw:", ""));
-          if (file != null) return file;
+          if (file != null && file.exists()) return file;
         }
       }
     }
 
-    return FileUtil.findInVolumes(Environment.DIRECTORY_DOWNLOADS + File.separator + getFileName());
+    // final fallback, this search may be time consuming
+    return FileUtil.findInVolumes(
+        getSearchVolumes(), Environment.DIRECTORY_DOWNLOADS + File.separator + getFileName());
   }
 
   private File handleMediaStorageAuth() {
@@ -250,18 +259,21 @@ public class FileUriMediator {
     return SDKUtil.isAtLeast(SDKUtil.API.ANDROID_10) ? null : new File(getDataColumn(uri));
   }
 
+  public boolean isTreeUri() {
+    return this.isTreeUri;
+  }
+
   public String getAuthority() {
     return uri.getAuthority();
   }
 
   public String getDocumentId() {
-    String documentId = null;
-    if (DocumentsContract.isDocumentUri(context, uri)) {
-      documentId = DocumentsContract.getDocumentId(uri);
-    } else {
-      documentId = DocumentsContract.getTreeDocumentId(uri);
-    }
-    return documentId;
+    return getDocumentId(uri, isTreeUri);
+  }
+
+  public static String getDocumentId(Uri uri, boolean isTreeDocUri) {
+    if (isTreeDocUri) return DocumentsContract.getTreeDocumentId(uri);
+    return DocumentsContract.getDocumentId(uri);
   }
 
   /**
@@ -276,7 +288,9 @@ public class FileUriMediator {
   }
 
   public String getAbsoluteRelativePath() {
-    return File.separator + getRelativePath();
+    var path = getRelativePath();
+    if (path == null) return "";
+    return path.startsWith(File.separator) ? path : File.separator + path;
   }
 
   /**
@@ -372,17 +386,17 @@ public class FileUriMediator {
     if (isContentUri()) {
       return context.getContentResolver().getType(uri);
     }
+
     String extension =
         MimeTypeMap.getFileExtensionFromUrl(Uri.fromFile(new File(uri.getPath())).toString());
     return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.toLowerCase());
   }
-  
+
   public Uri getUri() {
-	  return this.uri;
+    return this.uri;
   }
 
   private String[] getSplit() {
-    final String docId = getDocumentId();
     return getDocumentId().split(":");
   }
 
@@ -430,7 +444,7 @@ public class FileUriMediator {
    */
   private String getDataColumn(Uri uri, String selection, String[] selectionArgs) {
     final String column = MediaStore.MediaColumns.DATA;
-	
+
     try (Cursor cursor = query(uri, new String[] {column}, selection, selectionArgs)) {
       if (cursor != null && cursor.moveToFirst()) {
         int column_index = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATA);
@@ -445,20 +459,36 @@ public class FileUriMediator {
     return null;
   }
 
-  public boolean isAllowedAuthority(String authority) {
+  public static boolean isAllowedAuthority(String authority) {
     return StorageVolumeAuthority.getAllowedAuthorities().contains(authority);
   }
 
-  static class StorageVolumeAuthority {
-    static final String WHATSAPP = "com.whatsapp.provider.media";
-    static final String EXTERNAL = "com.android.externalstorage.documents";
-    static final String DOWNLOAD = "com.android.providers.downloads.documents";
-    static final String MEDIA = "com.android.providers.media.documents";
-    static final String GOOGLE_PHOTOS = "com.google.android.apps.photos.content";
-    static final String GOOGLE_DRIVE = "com.google.android.apps.docs.storage";
-    static final String GOOGLE_DRIVE_LEGACY = "com.google.android.apps.docs.storage.legacy";
-    static final String CONTENT = ContentResolver.SCHEME_CONTENT;
-    static final String FILE = ContentResolver.SCHEME_FILE;
+  public static ArrayList<File> getSearchVolumes() {
+    /*
+     * Search directories
+     *  /storage/emulated/0/
+     *  /storage/
+     */
+    ArrayList<File> files = new ArrayList<>();
+    files.add(Environment.getExternalStorageDirectory());
+    files.add(Environment.getStorageDirectory());
+    return files;
+  }
+
+  public DocumentFile getDocumentFile() {
+    return this.documentFile;
+  }
+
+  public static class StorageVolumeAuthority {
+    public static final String WHATSAPP = "com.whatsapp.provider.media";
+    public static final String EXTERNAL = "com.android.externalstorage.documents";
+    public static final String DOWNLOAD = "com.android.providers.downloads.documents";
+    public static final String MEDIA = "com.android.providers.media.documents";
+    public static final String GOOGLE_PHOTOS = "com.google.android.apps.photos.content";
+    public static final String GOOGLE_DRIVE = "com.google.android.apps.docs.storage";
+    public static final String GOOGLE_DRIVE_LEGACY = "com.google.android.apps.docs.storage.legacy";
+    public static final String CONTENT = ContentResolver.SCHEME_CONTENT;
+    public static final String FILE = ContentResolver.SCHEME_FILE;
 
     public static Set<String> getAllowedAuthorities() {
       Set<String> authorities = new HashSet<>();

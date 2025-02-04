@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,10 +20,11 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.editor;
 
 import static android.content.SharedPreferences.OnSharedPreferenceChangeListener;
+import androidx.annotation.StringRes;
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 
 import android.content.Context;
@@ -32,7 +33,6 @@ import android.content.res.Configuration;
 import android.util.AttributeSet;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
-import com.blankj.utilcode.util.ToastUtils;
 import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
@@ -328,7 +328,7 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
     try {
       getSearcher().gotoPrevious();
     } catch (IllegalStateException e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
   }
 
@@ -336,7 +336,7 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
     try {
       getSearcher().gotoNext();
     } catch (IllegalStateException e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
   }
 
@@ -344,7 +344,7 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
     try {
       getSearcher().replaceThis(result);
     } catch (IllegalStateException e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
   }
 
@@ -352,7 +352,7 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
     try {
       getSearcher().replaceAll(result);
     } catch (IllegalStateException e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
   }
 
@@ -369,7 +369,7 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
     try {
       getSearcher().replaceAll(replacement, onReplacementComplete);
     } catch (IllegalStateException e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
   }
 
@@ -622,21 +622,13 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
                           setSelectionRegion(
                               line, 0, line, getText().getColumnCount(line)); // reselect line
                         } else {
-                          Toast.makeText(
-                                  getContext(),
-                                  getContext().getString(R.string.msg_unable_to_format),
-                                  Toast.LENGTH_SHORT)
-                              .show();
+                          toast(R.string.msg_unable_to_format);
                         }
                       });
                 });
       }
     } else {
-      Toast.makeText(
-              getContext(),
-              getContext().getString(R.string.editor_select_convert_text_first),
-              Toast.LENGTH_SHORT)
-          .show();
+      toast(R.string.editor_select_convert_text_first);
     }
   }
 
@@ -664,21 +656,13 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
                           setSelectionRegion(
                               line, 0, line, getText().getColumnCount(line)); // reselect line
                         } else {
-                          Toast.makeText(
-                                  getContext(),
-                                  getContext().getString(R.string.msg_unable_to_format),
-                                  Toast.LENGTH_SHORT)
-                              .show();
+                          toast(R.string.msg_unable_to_format);
                         }
                       });
                 });
       }
     } else {
-      Toast.makeText(
-              getContext(),
-              getContext().getString(R.string.editor_select_convert_text_first),
-              Toast.LENGTH_SHORT)
-          .show();
+      toast(R.string.editor_select_convert_text_first);
     }
   }
 
@@ -839,7 +823,15 @@ public class ContextualCodeEditor extends CodeEditor implements OnSharedPreferen
       setEditorLanguage(langSope, enableAutoComplete, PreferencesUtils.enableBracketAutoClosing());
 
     } catch (Exception e) {
-      ToastUtils.showShort(e.getLocalizedMessage());
+      toast(e.getLocalizedMessage());
     }
+  }
+
+  private void toast(String message) {
+    Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+  }
+
+  private void toast(@StringRes int message) {
+    Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
   }
 }

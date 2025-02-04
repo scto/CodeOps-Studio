@@ -1,3 +1,26 @@
+/*************************************************************************
+ * This file is part of CodeOps Studio.
+ * CodeOps Studio - Code anywhere anytime
+ * https://github.com/euptron/CodeOps-Studio
+ * Copyright (C) 2024-2025 EUP
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see https://www.gnu.org/licenses/
+ *
+ * If you have more questions, feel free to message EUP if you have any
+ * questions or need additional information. Email: etido.up@gmail.com
+ *************************************************************************/
+ 
 package com.eup.codeopsstudio.models.user;
 
 import android.content.Context;
@@ -5,7 +28,7 @@ import com.eup.codeopsstudio.util.Wizard;
 import java.util.Locale;
 
 /**
- * Model representing the device info Collected for analytical purposes
+ * Model representing the device info required for analytical purposes
  *
  * @author EUP
  */
@@ -13,7 +36,8 @@ public class DeviceInfo {
 
   private final String appVersionName;
   private final String appPackageName;
-  private final int appVersionCode;
+  private final String appVersionCode;
+  private final int appVersionCodeInt;
   private final String model;
   private final String sdkVersion;
   private final String buildID;
@@ -22,14 +46,17 @@ public class DeviceInfo {
   private final String brand;
   private final String cpuArchitecture;
   private final String country;
-  private final Locale locale;
   private final String localeLanguage;
   private final String localeCountry;
 
+  /** This locale is diff from User#preferredLocale */
+  private final Locale locale;
+
   public DeviceInfo(Context context) {
     this.appPackageName = Wizard.getAppVersionName(context);
-    this.appVersionCode = Wizard.getAppVersionCodeInteger(context);
-    this.appVersionName = Wizard.getAppVersionName(context);   
+    this.appVersionCode = Wizard.getAppVersionCode(context);
+    this.appVersionCodeInt = Wizard.getAppVersionCodeInteger(context);
+    this.appVersionName = Wizard.getAppVersionName(context);
     this.model = Wizard.getDeviceBuildModel();
     this.sdkVersion = Wizard.getDeviceSDKVersion();
     this.buildID = Wizard.getDeviceBuildID();
@@ -40,7 +67,7 @@ public class DeviceInfo {
     this.country = Wizard.getDeviceCountry(context);
     this.localeLanguage = Wizard.getDeviceLocaleLanguage();
     this.localeCountry = Wizard.getLocaleCountry(context);
-    this.locale = new Locale(localeLanguage, localeCountry);
+    this.locale = new Locale(localeLanguage);
   }
 
   public String getAppVersionName() {
@@ -51,8 +78,12 @@ public class DeviceInfo {
     return this.appPackageName;
   }
 
-  public int getAppVersionCode() {
+  public String getAppVersionCode() {
     return this.appVersionCode;
+  }
+  
+  public int getAppVersionCodeInt() {
+    return this.appVersionCodeInt;
   }
 
   public String getModel() {

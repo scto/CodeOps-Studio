@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,11 +20,15 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.editor.panes;
 
+import androidx.activity.result.ActivityResultRegistry;
+import com.eup.codeopsstudio.IdeApplication;
+import com.eup.codeopsstudio.MainActivity;
+import com.eup.codeopsstudio.adapters.logger.LogAdapter;
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
-import static com.eup.codeopsstudio.common.models.Document.MimeType.*;
+import static com.eup.codeopsstudio.common.models.MetaDocument.MimeType.*;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -36,31 +40,27 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import com.blankj.utilcode.util.FileUtils;
-import com.blankj.utilcode.util.ThreadUtils;
-import com.blankj.utilcode.util.ToastUtils;
 import com.eup.codeopsstudio.MainFragment;
 import com.eup.codeopsstudio.adapters.ProjectAdapter;
 import com.eup.codeopsstudio.aggregators.Recents;
 import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.util.Archive;
+import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.common.util.TextWatcherAdapter;
 import com.eup.codeopsstudio.databinding.LayoutLoggingSheetBinding;
 import com.eup.codeopsstudio.databinding.LayoutPaneWelcomeBinding;
 import com.eup.codeopsstudio.domain.FormatDateUseCase;
 import com.eup.codeopsstudio.git.GitRepository;
-import com.eup.codeopsstudio.listeners.FileActionListener;
-import com.eup.codeopsstudio.logging.LogAdapter;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.models.recents.Project;
 import com.eup.codeopsstudio.models.user.User;
-import com.eup.codeopsstudio.observers.ContextualLifecycleObserver;
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.res.databinding.LayoutDialogTextInputBinding;
 import com.eup.codeopsstudio.res.databinding.LayoutSheetRecentProjectsBinding;
+import com.eup.codeopsstudio.viewmodel.FileViewModel;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -73,27 +73,27 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 public class WelcomePane extends Pane
-    implements SharedPreferences.OnSharedPreferenceChangeListener, FileActionListener {
+    implements SharedPreferences.OnSharedPreferenceChangeListener {
 
   public static final String LOG_TAG = WelcomePane.class.getSimpleName();
 
   private String title;
-  private MainViewModel mMainViewModel;
+  private MainViewModel mainViewModel;
   private LayoutPaneWelcomeBinding binding;
   private GitRepository gitRepository;
   private Logger logger;
   private LogAdapter logAdapter;
   private AlertDialog alertDialog;
-  private ContextualLifecycleObserver lifecycleObserver;
   private LayoutDialogTextInputBinding dialogTextInputBinding;
   private LayoutLoggingSheetBinding layoutLoggingSheetBinding;
   private Archive.onUnzippedListener listener;
-  // recent
   private SharedPreferences sharedPreferences;
   private BottomSheetDialog bottomSheetDialog;
   private LayoutSheetRecentProjectsBinding bind;
   private Recents recentProjects;
   private ProjectAdapter adapter;
+  private ActivityResultRegistry resultRegistry;
+  private FileViewModel fileViewModel;
 
   public WelcomePane(Context context, String title) {
     this(context, title, /* generate new uuid= */ true);
@@ -101,12 +101,14 @@ public class WelcomePane extends Pane
 
   public WelcomePane(Context context, String title, boolean generateUUID) {
     super(context, title, generateUUID);
+    resultRegistry = requireActivity().getActivityResultRegistry();
   }
 
   @Override
   public View onCreateView() {
     binding = LayoutPaneWelcomeBinding.inflate(LayoutInflater.from(getContext()));
-    mMainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    mainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    fileViewModel = new ViewModelProvider(requireActivity()).get(FileViewModel.class);
     logAdapter = new LogAdapter();
     logger = new Logger(Logger.LogClass.IDE);
     return binding.getRoot();
@@ -115,32 +117,18 @@ public class WelcomePane extends Pane
   @Override
   public void onViewCreated(View view) {
     super.onViewCreated(view);
-    lifecycleObserver =
-        new ContextualLifecycleObserver(
-            requireContext(), requireActivity().getActivityResultRegistry(), this);
-
     logger.attach(requireActivity());
     PreferencesUtils.getDefaultPreferences().registerOnSharedPreferenceChangeListener(this);
     // recent
     recentProjects = Recents.initialize(requireContext());
     sharedPreferences = recentProjects.getSharedPreferences();
     sharedPreferences.registerOnSharedPreferenceChangeListener(this);
-
     adapter = new ProjectAdapter();
 
-    mMainViewModel
-        .getZipFile()
-        .observe(
-            requireActivity(),
-            file -> {
-                try {
-                  openFile(file);
-                } catch (Exception e) {
-                  logger.e(LOG_TAG, e.getMessage());
-                }
-            });
+    mainViewModel.getZipFile().observe(requireActivity(), this::openFile);
+    fileViewModel.observePickedFolders(requireActivity(), this::handlePickedFolder);
 
-    gitRepository = new GitRepository(requireActivity());
+    gitRepository = new GitRepository(getActivity());
     // TODO: Support git preferences
     gitRepository.setAuthenticationDetails(null, null);
 
@@ -149,7 +137,7 @@ public class WelcomePane extends Pane
 
     gitRepository.setCloneCompletionListener(
         project -> {
-          mMainViewModel.setTreeViewFragmentTreeDir(project);
+          mainViewModel.setTreeViewFragmentTreeDir(project);
         });
 
     binding.welcomeCheckbox.setOnCheckedChangeListener(
@@ -193,7 +181,7 @@ public class WelcomePane extends Pane
         binding.welcomeCheckbox.setChecked(isChecked);
         break;
       case SharedPreferenceKeys.KEY_RECENT_PROJECTS:
-        populateAdapter(recentProjects.getRecentProjects());
+        populateRecentsAdapter(recentProjects.getRecentProjects());
         break;
     }
   }
@@ -204,8 +192,7 @@ public class WelcomePane extends Pane
     // No-op
   }
 
-  @Override
-  public void onFolderPicked(@NonNull File file) {
+  private void handlePickedFolder(@NonNull File file) {
     if (file != null || file.exists()) {
       var folderPath = file.getAbsolutePath();
       dialogTextInputBinding.tilOther.getEditText().setText(folderPath);
@@ -213,30 +200,19 @@ public class WelcomePane extends Pane
     }
   }
 
-  @Override
-  public void onFilePicked(@NonNull File file) {
-    // No-op
-  }
-
-  @Override
-  public void onCreateFile(@NonNull File file) {
-    // No-op
-  }
-
-  @Override
-  public void onActionFailed(@NonNull String message) {
-    logger.e(LOG_TAG, message);
-  }
-
   private void openFile(File file) {
-    if (file == null ||!file.exists() ||!file.isFile()) {
+    if (file == null || !file.exists() || !file.isFile()) {
       logger.w(LOG_TAG, "Cannot open invalid zip file");
       return;
     }
+    try {
       initializeUnzipping(file);
+    } catch (Exception e) {
+      logger.e(LOG_TAG, e.getMessage());
+    }
   }
 
-  public void initializeUnzipping(File zipFile) {
+  private void initializeUnzipping(File zipFile) {
     if (zipFile.getName().endsWith(".zip")) {
 
       MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getContext());
@@ -248,13 +224,14 @@ public class WelcomePane extends Pane
       dialogTextInputBinding
           .tilName
           .getEditText()
-          .setText(FileUtils.getFileNameNoExtension(zipFile));
+          .setText(FileUtil.getFileNameWithoutExtension(zipFile));
       dialogTextInputBinding.tilOther.setHint(getString(R.string.save_location));
       dialogTextInputBinding.tilOther.setEndIconMode(TextInputLayout.END_ICON_CUSTOM);
       dialogTextInputBinding.tilOther.setEndIconDrawable(R.drawable.ic_folder_outline);
       dialogTextInputBinding.tilOther.setEndIconOnClickListener(
           v -> {
-            lifecycleObserver.pickFolder();
+            MainActivity mainActivity = (MainActivity) requireActivity();
+            mainActivity.getLifecycleObserver().pickFolder();
           });
 
       builder.setPositiveButton(
@@ -321,7 +298,7 @@ public class WelcomePane extends Pane
           });
       alertDialog.show();
     } else {
-      ToastUtils.showShort(
+      IdeApplication.toastShort(
           getString(R.string.msg_selected_file_not_valid_type, getString(R.string.zip)));
     }
   }
@@ -347,13 +324,13 @@ public class WelcomePane extends Pane
     layoutLoggingSheetBinding.loggingList.setLayoutManager(new LinearLayoutManager(getContext()));
     layoutLoggingSheetBinding.loggingList.setAdapter(logAdapter);
     logger.d("Archive", getString(R.string.initialilizing));
-        
-    mMainViewModel
+
+    mainViewModel
         .getIDELogs()
         .observe(
             requireActivity(),
             data -> {
-              if (data!= null && !data.isEmpty()) {
+              if (data != null && !data.isEmpty()) {
                 logAdapter.submitList(data);
                 scrollToLastItem();
               }
@@ -367,7 +344,7 @@ public class WelcomePane extends Pane
           @Override
           public void onFileUnArchiving(
               int unzippedFileCount, int totalFileCount, String currentFileName) {
-            ThreadUtils.runOnUiThread(
+            AsyncTask.runOnUiThread(
                 () -> {
                   logger.d(
                       getString(R.string.unarchiving_file)
@@ -386,9 +363,9 @@ public class WelcomePane extends Pane
 
           @Override
           public void onLog(String message) {
-            ThreadUtils.runOnUiThread(
+            AsyncTask.runOnUiThread(
                 () -> {
-                  ToastUtils.showShort(message);
+                  IdeApplication.toastShort(message);
                 });
           }
         };
@@ -400,7 +377,7 @@ public class WelcomePane extends Pane
               // if (!destinationDir.exists()) {
               // try {
               // org.apache.commons.io.FileUtils.forceMkdir(destinationDir);
-              // ThreadUtils.runOnUiThread(
+              // AsyncTask.runOnUiThread(
               // () -> {
               // logger.d(getString(R.string.msg_creating_destination_dir));
               // });
@@ -425,7 +402,7 @@ public class WelcomePane extends Pane
 
     layoutLoggingSheetBinding.btnClose.setOnClickListener(
         v -> {
-          ToastUtils.showLong(
+          IdeApplication.toastLong(
               getString(R.string.unzipping)
                   + " "
                   + zipFile.getName()
@@ -437,7 +414,7 @@ public class WelcomePane extends Pane
 
     task.whenComplete(
         (result, throwable) -> {
-          ThreadUtils.runOnUiThread(
+          AsyncTask.runOnUiThread(
               () -> {
                 layoutLoggingSheetBinding.btnClose.setOnClickListener(
                     v -> {
@@ -449,9 +426,9 @@ public class WelcomePane extends Pane
                 if (result != null && throwable == null) {
                   logger.d(result);
                   // open imported project in tree
-                  mMainViewModel.setToolbarSubTitle(
-                      FileUtils.getFileNameNoExtension(destinationDir));
-                  mMainViewModel.setTreeViewFragmentTreeDir(destinationDir);
+                  mainViewModel.setToolbarSubTitle(
+                      FileUtil.getFileNameWithoutExtension(destinationDir));
+                  mainViewModel.setTreeViewFragmentTreeDir(destinationDir);
                 } else {
                   logger.e(
                       "Archive",
@@ -485,34 +462,50 @@ public class WelcomePane extends Pane
     bottomSheetDialog = new BottomSheetDialog(getContext());
     bind = LayoutSheetRecentProjectsBinding.inflate(requireActivity().getLayoutInflater());
     bottomSheetDialog.setContentView(bind.getRoot());
-    populateAdapter(recentProjects.getRecentProjects());
+    populateRecentsAdapter(recentProjects.getRecentProjects());
     adapter.setOnItemClickListener(this::openProject);
     adapter.setOnItemLongClickListener(this::inflateProjectDialogs);
     bind.list.setLayoutManager(new LinearLayoutManager(getContext()));
     bind.list.setAdapter(adapter);
     bottomSheetDialog.show();
   }
-
-  private void populateAdapter(List<Project> projects) {
-    Collections.sort(projects, COMBINED_ORDER);
+  
+ /**
+ * Populates the RecyclerView adapter with the list of recent projects.
+ * 
+ * <p>This method performs the following operations to organize the projects:
+ * <ul>
+ *     <li><strong>Reversal:</strong> The list of projects is reversed so that the most recently added projects 
+ *     appear at the beginning of the list, adhering to the principle of "first added, first seen".</li>
+ *     <li><strong>Sorting:</strong> Projects are then sorted using a combined comparator ({@code COMBINED_ORDER}) 
+ *     which considers both the file type and the creation date of each project. This ensures that projects are 
+ *     displayed in an order that is both type-specific and chronological.</li>
+ * </ul>
+ *
+ * @param projects The list of {@link Project} objects representing recent projects to be displayed. 
+ *                 This list should contain all projects to be shown in the RecyclerView.
+ */
+  private void populateRecentsAdapter(List<Project> projects) {
+    Collections.reverse(projects);
+    Collections.sort(projects, COMBINED_ORDER); 
     adapter.submitList(projects);
   }
 
   private void openProject(Project project) {
-    if (project != null) {
-      var file = project.getFile();
-      if (file == null || !file.exists()) {
-        logger.w(LOG_TAG, "Cannot open invalid document");
-        return;
-      }
+    if (project == null) return;
 
-      if (file.isFile()) {
-        callFragmentMethod(MainFragment.TAG, "openFileInPane", file);
-      } else if  (file.isDirectory()) {
-        callFragmentMethod(MainFragment.TAG, "openFolderInTreeViewFragment", file);
-      }
-      bottomSheetDialog.dismiss();
+    var file = project.getFile();
+    if (file == null || !file.exists()) {
+      logger.w(LOG_TAG, "Cannot open invalid document");
+      return;
     }
+
+    if (file.isFile()) {
+      callFragmentMethod(MainFragment.TAG, "openFileInPane", file);
+    } else if (file.isDirectory()) {
+      callFragmentMethod(MainFragment.TAG, "openFolderInTreeViewFragment", file);
+    }
+    bottomSheetDialog.dismiss();
   }
 
   private boolean inflateProjectDialogs(View view, Project project) {

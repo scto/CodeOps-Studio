@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -68,8 +68,10 @@ public class PrimarySideBarFragment extends Fragment {
 
   @Override
   public void onViewCreated(View view, Bundle savedInstanceState) {
+    super.onViewCreated(view, savedInstanceState);
+    
     navigationRail = binding.navigationRail;
-    var host = com.eup.codeopsstudio.R.id.nav_host_primary_side_bar_fragment;
+    int host = com.eup.codeopsstudio.R.id.nav_host_primary_side_bar_fragment;
     navController = Navigation.findNavController(requireActivity(), host);
 
     navigationRail.setOnItemSelectedListener(

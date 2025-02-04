@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.ui.custom.preference;
+package com.eup.codeopsstudio.ui.custom.preference;
 
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 
@@ -68,7 +68,7 @@ public class DefaultFileEncodingDialogPreference extends Preference {
             (dialog, which) -> {
               persistString(encodings.get(which));
               notifyChanged();
-              //dialog.cancel();
+              // dialog.cancel();
               dialog.dismiss();
             })
         .setNegativeButton(R.string.close, (d, w) -> d.dismiss())

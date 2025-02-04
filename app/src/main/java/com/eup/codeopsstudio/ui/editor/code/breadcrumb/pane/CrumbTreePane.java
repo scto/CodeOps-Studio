@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,8 +40,8 @@ import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.res.databinding.LayoutCrumbTreePaneBinding;
-import com.eup.codeopsstudio.ui.explore.holder.FileTreeViewHolder;
-import com.eup.codeopsstudio.file.FileManager;
+import com.eup.codeopsstudio.adapters.holder.FileTreeViewHolder;
+import com.eup.codeopsstudio.util.manager.FileManager;
 import com.eup.codeopsstudio.util.BaseUtil;
 import com.eup.codeopsstudio.tv.model.TreeNode;
 import com.eup.codeopsstudio.tv.view.AndroidTreeView;

@@ -1,3 +1,26 @@
+/*************************************************************************
+ * This file is part of CodeOps Studio.
+ * CodeOps Studio - Code anywhere anytime
+ * https://github.com/euptron/CodeOps-Studio
+ * Copyright (C) 2024-2025 EUP
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see https://www.gnu.org/licenses/
+ *
+ * If you have more questions, feel free to message EUP if you have any
+ * questions or need additional information. Email: etido.up@gmail.com
+ *************************************************************************/
+ 
 package com.eup.codeopsstudio.models.user;
 
 import android.os.Bundle;
@@ -34,12 +57,13 @@ public class User {
     var context = IdeApplication.getGlobalContext();
     var deviceInfo = new DeviceInfo(context);
     var uniqueID = Wizard.getUserID(context);
-
+    var userPreferredLocale = Locale.getDefault(); // Default locale until multi-language logic is implemented
+        
     return new User(
         uniqueID,
         Wizard.getInstallUserID(context),
         deviceInfo,
-        deviceInfo.getLocale(),
+        userPreferredLocale,
         DEFAULT_DATE_FORMAT);
   }
 
@@ -69,7 +93,7 @@ public class User {
     analytics.setUserId(uniqueID);
 
     bundle.putString("package_name", deviceInfo.getAppPackageName());
-    bundle.putInt("app_version_code", deviceInfo.getAppVersionCode());
+    bundle.putString("app_version_code", deviceInfo.getAppVersionCode());
     bundle.putString("app_version_name", deviceInfo.getAppVersionName());
     bundle.putString("device_model", deviceInfo.getModel());
     bundle.putString("device_board", deviceInfo.getBoard());
@@ -98,6 +122,11 @@ public class User {
     return this.deviceInfo;
   }
 
+  /*
+   * TODO: implement multi-language functionality.
+   *<p> This locale should be initialized with the selected human language
+   * @return the preferred locale of the e.g new Locale("en", "NG")
+   */
   public Locale getPreferredLocale() {
     return this.preferredLocale;
   }

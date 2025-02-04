@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,18 +20,29 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.models;
 
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 
+/**
+ * Manages associations between file extensions and their corresponding icons.
+ * This class serves as a lookup table to determine the appropriate icon for a given file extension.
+ * <p>
+ * Note: Future enhancements might involve moving this logic to a JSON-based plugin for increased modularity.
+ * 
+ * @author EUP
+ * @since 0.0.1
+ */
 public class ExtensionTable {
-  /**
-   * File icon extensions
-   *
-   * @since 0.0.1
-   */
+    /**
+     * Retrieves the icon resource ID for a given file name based on its extension.
+     * 
+     * @param fileName The name of the file to check.
+     * @return The resource ID for the icon corresponding to the file's extension, 
+     *         or a default icon if the extension is not recognized.
+     */
   public static final int getExtensionIcon(String fileName) {
     String extension = fileName.substring(fileName.lastIndexOf(".") + 1);
     switch (extension) {

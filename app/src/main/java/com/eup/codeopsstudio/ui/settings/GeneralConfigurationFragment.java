@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,9 +20,10 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.settings;
 
+import androidx.annotation.Nullable;
 import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 import android.os.Bundle;
 import androidx.preference.Preference;
@@ -33,10 +34,18 @@ import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.common.util.SDKUtil;
 import com.eup.codeopsstudio.common.util.SDKUtil.API;
+import com.google.android.material.transition.MaterialSharedAxis;
 
 public class GeneralConfigurationFragment extends PreferenceFragmentCompat {
 
   public static final String TAG = GeneralConfigurationFragment.class.getSimpleName();
+
+  @Override
+  public void onCreate(@Nullable Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setEnterTransition(new MaterialSharedAxis(MaterialSharedAxis.X, false));
+    setExitTransition(new MaterialSharedAxis(MaterialSharedAxis.X, true));
+  }
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {

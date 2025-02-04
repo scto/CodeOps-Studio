@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.explore;
 
 import android.os.Bundle;
@@ -36,7 +36,6 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.transition.ChangeBounds;
 import androidx.transition.TransitionManager;
-import com.blankj.utilcode.util.FileUtils;
 import com.eup.codeopsstudio.MainFragment;
 import com.eup.codeopsstudio.adapters.ActionAdapter;
 import com.eup.codeopsstudio.common.AsyncTask;
@@ -45,26 +44,25 @@ import com.eup.codeopsstudio.common.models.ProjectEvent;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.databinding.FragmentTreeviewBinding;
-import com.eup.codeopsstudio.file.FileAction;
-import com.eup.codeopsstudio.file.FileManager;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.domain.FileAction;
+import com.eup.codeopsstudio.util.manager.FileManager;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.models.ActionModel;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.res.databinding.LayoutSheetListBinding;
 import com.eup.codeopsstudio.tv.model.TreeNode;
 import com.eup.codeopsstudio.tv.view.AndroidTreeView;
-import com.eup.codeopsstudio.ui.explore.holder.FileTreeViewHolder;
-import com.eup.codeopsstudio.ui.explore.template.TemplateFragment;
+import com.eup.codeopsstudio.adapters.holder.FileTreeViewHolder;
 import com.eup.codeopsstudio.util.BaseUtil;
 import com.eup.codeopsstudio.util.Wizard;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
+import com.eup.codeopsstudio.viewmodel.SavedStateViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.File;
 import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,7 +77,6 @@ public class TreeViewFragment extends Fragment
     implements TreeNode.TreeNodeClickListener, TreeNode.TreeNodeLongClickListener {
 
   public static final String LOG_TAG = "FileTreeFragment";
-  public static final String KEY_STORED_TREE_STATE = "treeState";
   public static final String TAG = TreeViewFragment.class.getSimpleName();
 
   private FragmentTreeviewBinding binding;
@@ -90,6 +87,7 @@ public class TreeViewFragment extends Fragment
   private AndroidTreeView treeView;
   private String fileTreeSavedState;
   private String lastOpenedFilePath;
+  private SavedStateViewModel mSavedStateViewModel;
 
   public static TreeViewFragment newInstance() {
     return new TreeViewFragment();
@@ -114,13 +112,19 @@ public class TreeViewFragment extends Fragment
 
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-    mMainViewModel =
-        new ViewModelProvider(requireActivity() /*shared activity scope*/).get(MainViewModel.class);
+    super.onViewCreated(view, savedInstanceState);
+    mMainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
+    mSavedStateViewModel = new ViewModelProvider(requireActivity()).get(SavedStateViewModel.class);
     logger.attach(requireActivity() /*shared activity scope*/);
     mMainViewModel.observeSetTreeViewFragmentFile(getViewLifecycleOwner(), this::populateFileTree);
-    if (savedInstanceState != null) {
-      fileTreeSavedState = savedInstanceState.getString(KEY_STORED_TREE_STATE, null);
-    }
+
+    mSavedStateViewModel
+        .getTreeViewFragmentTreeState()
+        .observe(
+            getActivity(),
+            savedState -> {
+              fileTreeSavedState = savedState;
+            });
 
     binding.folderOptions.setOnClickListener(
         v -> {
@@ -143,8 +147,8 @@ public class TreeViewFragment extends Fragment
   @Override
   public void onSaveInstanceState(@NonNull Bundle outState) {
     super.onSaveInstanceState(outState);
-    if (treeView != null) fileTreeSavedState = treeView.getSaveState();
-    outState.putString(KEY_STORED_TREE_STATE, fileTreeSavedState);
+    if (treeView != null)
+      mSavedStateViewModel.saveTreeViewFragmentTreeState(treeView.getSaveState());
   }
 
   @Override
@@ -217,7 +221,7 @@ public class TreeViewFragment extends Fragment
       lastOpenedFilePath = dir.getAbsolutePath();
     }
 
-    mMainViewModel.setToolbarSubTitle(FileUtils.getFileNameNoExtension(dir));
+    mMainViewModel.setToolbarSubTitle(FileUtil.getFileNameWithoutExtension(dir));
     doCloseFolder(false);
     rootNode = TreeNode.root(dir);
     rootNode.setViewHolder(new FileTreeViewHolder(requireContext()));

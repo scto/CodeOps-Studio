@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
  ~ This file is part of CodeOps Studio.
- ~ CodeOps Studio - code anywhere anytime
+ ~ CodeOps Studio - Code anywhere anytime
  ~ https://github.com/euptron/CodeOps-Studio
- ~ Copyright (C) 2024 EUP
+ ~ Copyright (C) 2024-2025 EUP
  ~ 
  ~ This program is free software: you can redistribute it and/or modify
  ~ it under the terms of the GNU General Public License as published by
@@ -312,6 +312,26 @@
     <string name="msg_crash_report">Crash Report</string>
     <string name="msg_restart_app">Restart CodeOps Studio</string>
     <string name="msg_app_crashed">Apologies for the inconvenience.\n\n The app has encountered an unexpected error and needs to close.\n Please restart the app to continue your session.\n A detailed crash report will be automatically sent for review.\n Thank you for your patience and understanding.</string>
+    <string name="msg_no_directory_selected">No directory selected</string>
+    <string name="msg_unsupported_authority_generic">Resource access denied (unsupported authority).</string>
+    <string name="msg_invalid_resource_selection">Invalid resource selection, try again.</string>
+    <string name="msg_file_access_violation">Selected document could not be resolved to a valid file. \nEnsure the file exists and this application has proper permissions to access this location.</string>
+    <string name="msg_folder_access_violation">Selected document could not be resolved to a valid folder. \nEnsure the folder exists and this application has proper permissions to access it.</string>
+    <string name="msg_invalid_file_selected">The selected file is invalid or does not exist.</string>
+    <string name="msg_invalid_folder_selected">The selected folder is invalid or does not exist.</string>
+    <string name="msg_save_as_failed">Save As operation unsuccessful, confirm storage access rights and ensure the target location isn't restricted</string>
+    <string name="msg_save_as_failed_no_act">Save As operation unsuccessful, No application available to handle document creation. Ensure you have a file manager with storage access capabilities.</string>
+    <string name="msg_folder_selection_failed_no_act">Folder selection not supported: This device appears to lack a compatible file manager. Install a storage browser application to continue.</string>
+    <string name="msg_file_selection_failed_no_act">File selection not supported: No application found to handle this request. Please install a file manager or document provider.</string>
+    <string name="msg_unsupported_authority_create">Cannot create file (unsupported authority).</string>
+    <string name="msg_unsupported_authority_access">File access denied due to unsupported authority.</string>
+    <string name="msg_file_creation">File creation failed: Check available storage space and verify write permissions for this location.</string>
+    <string name="msg_invalid_file_created">New file either does not exist or is invalid.</string>
+    <string name="msg_internal_storage_only">Please select files or folders from internal storage (ID: primary, home e.t.c) only.</string>
+    <string name="msg_directory_access_config">Could not request directory permissions: The system couldn't process your storage location selection. Ensure you're choosing a valid storage root and that your file manager supports directory permissions.</string>
+    <string name="msg_not_storage_root">Selected folder must be the root of the storage.</string>
+    <string name="msg_directory_not_tree">Directory permission request failed. Please select a valid folder tree.</string>
+    <string name="msg_create_file_failed">Failed to create file: %s</string>
     <!-- @Tabs -->
     <string name="pref_editor_tab_category_title">Tabs</string>
     <string name="pref_editor_code_editor_title_auto_save">Auto save</string>
@@ -468,13 +488,25 @@
     <string name="pref_general_config_startup_editor">Startup pane</string>
     <string name="pref_general_config_display_welcome_pane">@string/show_welcome_pane</string>
     <!-- Content descriptions. -->
-    <string name="act_sheet_extended_fab_content_desc" translatable="false">Extended FAB</string>
+    <string
+        name="act_sheet_extended_fab_content_desc"
+        translatable="false">Extended FAB</string>
     <!-- Code Editor -->
     <string name="editor_clip_text_length_too_large">Text is too large to copy</string>
     <string name="editor_select_convert_text_first">Please select the text to be converted first</string>
     <!-- Debugging -->
-    <string name="app_memory_usage" translatable="false">used: <xliff:g example="1MB" id="numerator">%1$s</xliff:g> / <xliff:g example="10MB" id="denominator">%2$s</xliff:g> (<xliff:g example="10" id="percentage">%3$d</xliff:g>%%)</string>
+    <string
+        name="app_memory_usage"
+        translatable="false">used: <xliff:g
+            example="1MB"
+            id="numerator">%1$s</xliff:g> / <xliff:g
+            example="10MB"
+            id="denominator">%2$s</xliff:g> (<xliff:g
+            example="10"
+            id="percentage">%3$d</xliff:g>%%)</string>
     <!-- Ad -->
     <string name="ad_privacy_settings">Ad privacy settings</string>
-    <string name="ad_attribution" translatable="false">Ad</string>
+    <string
+        name="ad_attribution"
+        translatable="false">Ad</string>
 </resources>

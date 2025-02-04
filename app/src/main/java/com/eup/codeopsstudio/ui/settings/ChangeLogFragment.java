@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.ui.settings;
 
 import android.content.Context;
@@ -32,6 +32,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.android.volley.Request;
@@ -43,6 +44,7 @@ import com.eup.codeopsstudio.databinding.FragmentChangeLogBinding;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.ui.settings.api.ChangelogAdapter;
 import com.eup.codeopsstudio.ui.settings.api.ChangelogItem;
+import com.google.android.material.transition.MaterialSharedAxis;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -67,6 +69,13 @@ public class ChangeLogFragment extends Fragment {
 
   public static ChangeLogFragment newInstance() {
     return new ChangeLogFragment();
+  }
+
+  @Override
+  public void onCreate(@Nullable Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setEnterTransition(new MaterialSharedAxis(MaterialSharedAxis.X, false));
+    setExitTransition(new MaterialSharedAxis(MaterialSharedAxis.X, true));
   }
 
   @Override
@@ -142,12 +151,12 @@ public class ChangeLogFragment extends Fragment {
   private void showOfflineAlert(String errorMessage) {
     binding.alertIcon.setImageResource(R.drawable.ic_signal_off);
     binding.alertTitle.setText(R.string.failed_sync_change_log_title);
-    binding.alertMessage.setText(getString(R.string.failed_sync_change_log_summ)/*
+    binding.alertMessage.setText(getString(R.string.failed_sync_change_log_summ) /*
             + Constants.SPACE
             + "["
             + errorMessage
             + "]"
-            */ );
+            */);
     binding.retryButton.setVisibility(View.VISIBLE); // Show retry button
     binding.retryButton.setOnClickListener(
         v -> {

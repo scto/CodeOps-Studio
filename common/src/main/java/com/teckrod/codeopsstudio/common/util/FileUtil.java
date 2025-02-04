@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,14 +20,13 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.common.util;
 
 import android.content.Context;
 import android.os.Environment;
 import android.util.Log;
 import androidx.core.content.ContextCompat;
-import com.blankj.utilcode.util.FileUtils;
 import com.eup.codeopsstudio.common.ContextManager;
 import java.io.File;
 import java.io.FileInputStream;
@@ -37,6 +36,7 @@ import java.io.InputStream;
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 
 /**
  * Adapation file utility to suite that needs com.blankj.utilcode.util.FileUtil and
@@ -46,7 +46,7 @@ import java.security.NoSuchAlgorithmException;
  */
 public class FileUtil {
 
-  private static final String TAG = "FileUtil";
+  public static final String TAG = "FileUtil";
 
   /** Listener that is called periodically as progress is made. */
   public interface ProgressListener {
@@ -62,8 +62,103 @@ public class FileUtil {
     return context.getAssets().open(filename);
   }
 
-  public static boolean rename(File file, String newName) {
-    return FileUtils.rename(file, newName);
+  /**
+   * Return whether the string is null or white space.
+   *
+   * @param s The string.
+   * @return {@code true}: yes<br>
+   *     {@code false}: no
+   */
+  public static boolean isSpace(final String s) {
+    if (s == null) return true;
+    for (int i = 0, len = s.length(); i < len; ++i) {
+      if (!Character.isWhitespace(s.charAt(i))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Return the file by path.
+   *
+   * @param filePath The path of file.
+   * @return the file
+   */
+  public static File getFileByPath(final String filePath) {
+    return isSpace(filePath) ? null : new File(filePath);
+  }
+
+  /**
+   * Create a directory if it doesn't exist, otherwise do nothing.
+   *
+   * @param dirPath The path of directory.
+   * @return {@code true}: exists or creates successfully<br>
+   *     {@code false}: otherwise
+   */
+  public static boolean createOrExistsDir(final String dirPath) {
+    return createOrExistsDir(getFileByPath(dirPath));
+  }
+
+  /**
+   * Create a directory if it doesn't exist, otherwise do nothing.
+   *
+   * @param file The file.
+   * @return {@code true}: exists or creates successfully<br>
+   *     {@code false}: otherwise
+   */
+  public static boolean createOrExistsDir(final File file) {
+    return file != null && (file.exists() ? file.isDirectory() : file.mkdirs());
+  }
+
+  /**
+   * Create a file if it doesn't exist, otherwise do nothing.
+   *
+   * @param filePath The path of file.
+   * @return {@code true}: exists or creates successfully<br>
+   *     {@code false}: otherwise
+   */
+  public static boolean createOrExistsFile(final String filePath) {
+    return createOrExistsFile(getFileByPath(filePath));
+  }
+
+  /**
+   * Create a file if it doesn't exist, otherwise do nothing.
+   *
+   * @param file The file.
+   * @return {@code true}: exists or creates successfully<br>
+   *     {@code false}: otherwise
+   */
+  public static boolean createOrExistsFile(final File file) {
+    if (file == null) return false;
+    if (file.exists()) return file.isFile();
+    if (!createOrExistsDir(file.getParentFile())) return false;
+    try {
+      return file.createNewFile();
+    } catch (IOException e) {
+      e.printStackTrace();
+      return false;
+    }
+  }
+
+  public static boolean rename(final String filePath, final String newName) {
+    return rename(getFileByPath(filePath), newName);
+  }
+
+  /**
+   * Rename the file.
+   *
+   * @param file The file.
+   * @param newName The new name of file.
+   * @return {@code true}: success<br>
+   *     {@code false}: fail
+   */
+  public static boolean rename(final File file, final String newName) {
+    if (file == null || !file.exists() || isSpace(newName)) return false;
+    if (newName.equals(file.getName())) return false;
+
+    File newFile = new File(file.getParent() + File.separator + newName);
+    return !newFile.exists() && file.renameTo(newFile);
   }
 
   public static void unzipFromAsset(Context context, String zipFile, String destination)
@@ -71,7 +166,6 @@ public class FileUtil {
     Archive.unzip(openAssetFile(context, zipFile), destination);
   }
 
-  // Hash file
   public static String calculateMD5(File updateFile) {
     InputStream is;
     try {
@@ -117,21 +211,34 @@ public class FileUtil {
   }
 
   public static String getFileNameWithoutExtension(File file) {
-    if (file.getName() == null) return null;
-    String ext = file.getName().substring(file.getName().lastIndexOf(".") + 1);
-
-    if (ext != null && ext.startsWith(".")) {
-      return file.getName().substring(0, file.getName().length() - ext.length() - 1);
-    }
-    return file.getName();
+    if (file == null) return "";
+    return getFileNameWithoutExtension(file.getPath());
   }
 
-  public static String getFileExtension(File file) {
-    if (file.getName() == null) return null;
-    String ext = file.getName().substring(file.getName().lastIndexOf(".") + 1);
-    // Some file extensions may exist without `.`
-    if (ext != null) return ext;
-    return null;
+  public static String getFileNameWithoutExtension(String filePath) {
+    if (isSpace(filePath)) return "";
+    int lastPoi = filePath.lastIndexOf('.');
+    int lastSep = filePath.lastIndexOf(File.separator);
+    if (lastSep == -1) {
+      return (lastPoi == -1 ? filePath : filePath.substring(0, lastPoi));
+    }
+    if (lastPoi == -1 || lastSep > lastPoi) {
+      return filePath.substring(lastSep + 1);
+    }
+    return filePath.substring(lastSep + 1, lastPoi);
+  }
+
+  public static String getFileExtension(final File file) {
+    if (file == null) return "";
+    return getFileExtension(file.getPath());
+  }
+
+  public static String getFileExtension(final String filePath) {
+    if (isSpace(filePath)) return "";
+    int lastPoi = filePath.lastIndexOf('.');
+    int lastSep = filePath.lastIndexOf(File.separator);
+    if (lastPoi == -1 || lastSep >= lastPoi) return "";
+    return filePath.substring(lastPoi + 1);
   }
 
   public static String getExternalStorageDir() {
@@ -212,19 +319,22 @@ public class FileUtil {
     return ContextCompat.getExternalFilesDirs(context, null);
   }
 
-  /**
-   * Return root directory where all external storage devices will be mounted. For example, {@link
-   * #getExternalStorageDirectory()} will appear under this location.
-   */
-  public static File findInVolumes(String relativePath) {
-    return findInStorageDirectory(Environment.getStorageDirectory(), relativePath);
+  public static File findInVolumes(ArrayList<File> volumes, String relativePath) {
+    for (File dir : volumes) {
+      File found = findInStorageDirectory(dir, relativePath);
+      if (found != null) {
+        System.out.println("File has been found in" + dir.getPath());
+        return found;
+      }
+    }
+    return null;
   }
 
   /**
    * Searches a directory for a file with the given relative path.
    *
    * @param currentDir the root directory to search in
-   * @param relativePath the path relative to the parent volume e.g Download/EUP
+   * @param relativePath the path relative to the parent volume e.g /storage/emulated/0/
    * @return the file if it exists in any volume, may be {@code null}
    */
   public static File findInStorageDirectory(File currentDir, String relativePath) {
@@ -233,20 +343,24 @@ public class FileUtil {
     }
 
     File targetFile = new File(currentDir, relativePath);
+    System.out.println("Searching " + targetFile.getPath());
+
     if (targetFile.exists()) {
+      System.out.println("File found in " + targetFile.getPath());
       return targetFile;
     }
 
     File[] files = currentDir.listFiles();
 
     if (files == null || files.length == 0) {
-      return null; // Skip empty directories
+      return null;
     }
 
     for (File file : files) {
       if (file.isDirectory() && containsFiles(file)) {
         File result = findInStorageDirectory(file, relativePath);
         if (result != null) {
+          System.out.println("Found at " + result.getPath());
           return result;
         }
       }

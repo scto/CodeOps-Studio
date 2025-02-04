@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,32 +20,35 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.common;
 
-import com.eup.codeopsstudio.common.ContextManager;
 import com.eup.codeopsstudio.common.util.FileUtil;
 import java.io.File;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
+import java.util.GregorianCalendar;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
-/** Constants class containing common constants used by CodeOps Studio. */
+/**
+ * A class containing common constants used by CodeOps Studio.
+ *
+ * @author EUP
+ */
 public final class Constants {
 
-  public static final String APP_PACKAGE_NAME = ContextManager.getPackageName();
-  public static final long AVG_WAIT_MILLS = 250; // MillSeconds
-  public static final long TOGGLE_TREENODE_ANIM_TIME = 500; // MillSeconds
+  public static final GregorianCalendar EXPIRATION_SEASON =
+      new GregorianCalendar(2026, Calendar.MARCH, 4);
+
   public static final Set<String> WEB_MARKUP_LANGUAGE =
       Collections.unmodifiableSet(new HashSet<>(Arrays.asList("html", "htm")));
-
-  /**
-   * @see DefaultFileEncodingDialogPreference#resetEncoding()
-   */
-  public static final String FALLBACK_FILE_ENCODING = Constants.CHARSET_UTF_8;
-
+  public static final Set<String> MODIFYABLE_EXTERNAL_STORAGE_IDS =
+      Collections.unmodifiableSet(new HashSet<>(Arrays.asList("primary", "home")));
+  public static final Charset DEFAULT_CHAR_SET = StandardCharsets.UTF_8;
   public static final Set<String> PREVIEWABLE_EXTENSIONS =
       Collections.unmodifiableSet(
           new HashSet<>(
@@ -56,6 +59,9 @@ public final class Constants {
                   "ppt", "pptx", "odt", "ods", "odp", "rtf", "mp3", "wav", "ogg", "flac", "aac",
                   "wma", "m4a", "ac3", "avi", "mp4", "mov", "mkv", "wmv", "flv", "webm", "3gp",
                   "rmvb", "m4v")));
+
+  public static final long AVG_WAIT_MILLS = 250; // MillSeconds
+  public static final long TOGGLE_TREENODE_ANIM_TIME = 500; // MillSeconds
 
   public static boolean isMarkUp(final File file) {
     if (file == null) return false;
@@ -81,6 +87,12 @@ public final class Constants {
     return false;
   }
 
+  /**
+   * @see DefaultFileEncodingDialogPreference#resetEncoding()
+   */
+  public static final String FALLBACK_FILE_ENCODING = "UTF-8";
+
+  public static final String APP_PACKAGE_NAME = ContextManager.getPackageName();
   public static final String EDITOR_TYPE_CODE = "CODE_EDITOR";
   public static final String EDITOR_TYPE_PAGE = "PAGE_EDITOR";
   public static final String EDITOR_FILE_PATH_KEY = "editor_file_path";
@@ -92,75 +104,6 @@ public final class Constants {
   // Shared preferences keys
   public static final String CHANGE_LOG_SHARED_PREF_KEY = "changelog_data";
   public static final String RECENT_PROJECTS_KEY = "recent_projects_key";
-  // Adopted from org.mozilla.universalchardet
-  // Character encodings
-  // (These constants represent various character encodings supported by the system)
-  // Unsupported character encodings
-  public static final String CHARSET_ISO_2022_JP = "ISO-2022-JP";
-  public static final String CHARSET_ISO_2022_CN = "ISO-2022-CN";
-  public static final String CHARSET_ISO_2022_KR = "ISO-2022-KR";
-  public static final String CHARSET_ISO_8859_5 = "ISO-8859-5";
-  public static final String CHARSET_ISO_8859_7 = "ISO-8859-7";
-  public static final String CHARSET_ISO_8859_8 = "ISO-8859-8";
-  public static final String CHARSET_BIG5 = "BIG5";
-  public static final String CHARSET_GB18030 = "GB18030";
-  public static final String CHARSET_EUC_JP = "EUC-JP";
-  public static final String CHARSET_EUC_KR = "EUC-KR";
-  public static final String CHARSET_EUC_TW = "EUC-TW";
-  public static final String CHARSET_SHIFT_JIS = "SHIFT_JIS";
-  public static final String CHARSET_IBM855 = "IBM855";
-  public static final String CHARSET_IBM866 = "IBM866";
-  public static final String CHARSET_KOI8_R = "KOI8-R";
-  public static final String CHARSET_MACCYRILLIC = "MACCYRILLIC";
-  public static final String CHARSET_WINDOWS_1251 = "WINDOWS-1251";
-  public static final String CHARSET_WINDOWS_1252 = "WINDOWS-1252";
-  public static final String CHARSET_WINDOWS_1253 = "WINDOWS-1253";
-  public static final String CHARSET_WINDOWS_1255 = "WINDOWS-1255";
-  public static final String CHARSET_UTF_8 = "UTF-8";
-  public static final String CHARSET_UTF_16BE = "UTF-16BE";
-  public static final String CHARSET_UTF_16LE = "UTF-16LE";
-  public static final String CHARSET_UTF_32BE = "UTF-32BE";
-  public static final String CHARSET_UTF_32LE = "UTF-32LE";
-  public static final String CHARSET_TIS620 = "TIS620";
-  public static final String CHARSET_US_ASCCI = "US-ASCII";
-
-  // WARNING: Listed below are charsets which Java does not support.
-  public static final String CHARSET_HZ_GB_2312 = "HZ-GB-2312"; // Simplified Chinese
-  public static final String CHARSET_X_ISO_10646_UCS_4_3412 =
-      "X-ISO-10646-UCS-4-3412"; // Malformed UTF-32
-  public static final String CHARSET_X_ISO_10646_UCS_4_2143 =
-      "X-ISO-10646-UCS-4-2143"; // Malformed UTF-32
-  // List of supported character encodings
-  public static final List<String> SUPPORTED_CHARSET_LIST =
-      Arrays.asList(
-          Constants.CHARSET_BIG5,
-          Constants.CHARSET_EUC_JP,
-          Constants.CHARSET_EUC_KR,
-          Constants.CHARSET_EUC_TW,
-          Constants.CHARSET_GB18030,
-          Constants.CHARSET_IBM855,
-          Constants.CHARSET_IBM866,
-          Constants.CHARSET_ISO_2022_CN,
-          Constants.CHARSET_ISO_2022_JP,
-          Constants.CHARSET_ISO_2022_KR,
-          Constants.CHARSET_ISO_8859_5,
-          Constants.CHARSET_ISO_8859_7,
-          Constants.CHARSET_ISO_8859_8,
-          Constants.CHARSET_KOI8_R,
-          Constants.CHARSET_MACCYRILLIC,
-          Constants.CHARSET_SHIFT_JIS,
-          Constants.CHARSET_TIS620,
-          Constants.CHARSET_US_ASCCI,
-          Constants.CHARSET_UTF_16BE,
-          Constants.CHARSET_UTF_16LE,
-          Constants.CHARSET_UTF_32BE,
-          Constants.CHARSET_UTF_32LE,
-          Constants.CHARSET_UTF_8,
-          Constants.CHARSET_WINDOWS_1251,
-          Constants.CHARSET_WINDOWS_1252,
-          Constants.CHARSET_WINDOWS_1253,
-          Constants.CHARSET_WINDOWS_1255);
-
   // URLS
   public static final String Telegram = "https://t.me/codeopsstudio";
   public static final String X = "https://x.com/codeopsstudio";
@@ -237,9 +180,9 @@ public final class Constants {
     /**
      * The SharedPreference associate for the default file encoding.
      *
-     * <p>In CodeOps Studio a file is opened suing its own encoding as detected by the {@link
+     * <p>In CodeOps Studio a file is opened using it's own encoding as detected by the {@link
      * EncodingDetector} if the detector fails it default to UTF-8. Making this useful for editing
-     * files as it is and saving files universally using a singular charset.
+     * files as it is and saving files universally using a single charset.
      */
     public static final String KEY_CODE_EDITOR_DEFAULT_FILE_ENCODING =
         "pref_editor_default_file_encoding";

@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,7 +23,7 @@
 
 package com.eup.codeopsstudio.models.recents;
 
-import com.eup.codeopsstudio.file.FileAction;
+import com.eup.codeopsstudio.domain.FileAction;
 import java.io.File;
 import java.util.Objects;
 
@@ -63,20 +63,24 @@ public class Project {
     isBookmarked = enabled;
   }
 
+  public ProjectHistory getHistory() {
+    return this.history;
+  }
+
+  public boolean exists() {
+    return this.file.exists();
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o) return true;
     if (o == null || getClass() != o.getClass()) return false;
     Project project = (Project) o;
-    return Objects.equals(getName(), project.getName()) && Objects.equals(file, project.file);
+    return Objects.equals(file, project.file);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(getName(), file);
-  }
-
-  public ProjectHistory getHistory() {
-    return this.history;
   }
 }

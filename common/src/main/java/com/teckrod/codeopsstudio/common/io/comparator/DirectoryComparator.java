@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,30 +20,32 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
+ 
+package com.teckrod.codeopsstudio.common.io.comparator;
 
-package com.eup.codeopsstudio.logging;
+import com.eup.codeopsstudio.common.models.MetaDocument;
+import java.util.Comparator;
 
-import com.eup.codeopsstudio.IdeApplication;
-import com.eup.codeopsstudio.res.R;
+/**
+ * Sort and compares two {@link MetaDocument}
+ *
+ * @author EUP
+ */
+public class DirectoryComparator extends AbstractComparator<MetaDocument> {
 
-public enum LogLevel {
-  WARN(IdeApplication.getInstance().getString(R.string.warn)),
-  INFO(IdeApplication.getInstance().getString(R.string.info)),
-  DEBUG(IdeApplication.getInstance().getString(R.string.debug)),
-  ERROR(IdeApplication.getInstance().getString(R.string.error));
+  public static final Comparator<MetaDocument> INSTANCE = new DirectoryComparator();
+  public static final Comparator<MetaDocument> REVERSE = new ReverseComparator(INSTANCE);
 
-  public String level;
-
-  LogLevel(String level) {
-    this.level = level;
+  public DirectoryComparator() {
+    // empty
   }
 
-  public static String getLevel(LogLevel level) {
-    for (LogLevel value : values()) {
-      if (value.level.equals(level.level)) {
-        return value.level;
-      }
-    }
-    return "INVALID-LOG-LEVEL";
+  @Override
+  public int compare(final MetaDocument o1, final MetaDocument o2) {
+    return getType(o1) - getType(o2);
+  }
+
+  private int getType(MetaDocument doc) {
+    return doc.isDirectory() ? 1 : 2;
   }
 }

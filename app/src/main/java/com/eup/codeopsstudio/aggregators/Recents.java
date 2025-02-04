@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -28,7 +28,7 @@ import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
-import com.eup.codeopsstudio.file.FileAction;
+import com.eup.codeopsstudio.domain.FileAction;
 import com.eup.codeopsstudio.models.recents.Project;
 import com.eup.codeopsstudio.models.recents.ProjectHistory;
 import com.eup.codeopsstudio.util.Wizard;
@@ -37,6 +37,7 @@ import com.google.gson.reflect.TypeToken;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Aggregator for managing recently opened files and directories
@@ -72,21 +73,19 @@ public class Recents {
   }
 
   private void set(File file, ProjectHistory history) {
-    if (file == null || !file.exists()) return;
+    if (file == null || !file.exists() || file.getPath() == null) return;
 
     Project newProject = new Project(file, history);
     List<Project> recents = getRecentProjects();
 
-    for (Project curr : recents) {
-      if (curr == null || curr.equals(newProject) || curr.equals(file.getPath())) {
-        remove(curr);
-      }
-    }
-    add(newProject);
+    recents.removeIf(this::isInvalid);
+    recents.removeIf(current -> current.equals(newProject));
+
+    add(recents, newProject);
   }
 
-  private void add(@NonNull Project project) {
-    List<Project> recents = getRecentProjects();
+  private void add(@NonNull List<Project> recents, @NonNull Project project) {
+    if (recents == null || project == null) return;
     recents.add(project);
     sharedPreferences
         .edit()
@@ -95,11 +94,11 @@ public class Recents {
   }
 
   public void remove(@NonNull Project project) {
+    if (project == null) return;
+
     List<Project> recents = getRecentProjects();
-    recents.removeIf(
-        currentProject -> {
-          return currentProject == null || currentProject.equals(project);
-        });
+    recents.removeIf(this::isInvalid);
+    recents.removeIf(current -> current.equals(project));
     sharedPreferences
         .edit()
         .putString(SharedPreferenceKeys.KEY_RECENT_PROJECTS, new Gson().toJson(recents))
@@ -107,24 +106,27 @@ public class Recents {
   }
 
   public List<Project> getRecentProjects() {
-    var json = sharedPreferences.getString(SharedPreferenceKeys.KEY_RECENT_PROJECTS, "");
+    String json = sharedPreferences.getString(SharedPreferenceKeys.KEY_RECENT_PROJECTS, "");
+
     if (json == null || json.isEmpty()) return new ArrayList<>();
 
     var type = new TypeToken<ArrayList<Project>>() {}.getType();
-    ArrayList<Project> recentProjects = new Gson().fromJson(json, type);
+    ArrayList<Project> recents = new Gson().fromJson(json, type);
 
-    recentProjects.removeIf(
-        project -> {
-          var file = project.getFile();
-          return file == null || !file.exists();
-        });
+    if (recents == null) return new ArrayList<>();
 
-    if (recentProjects != null && !recentProjects.isEmpty()) return recentProjects;
+    recents.removeIf(this::isInvalid);
+    recents.removeIf(current -> !current.exists());
+    if (recents != null) return recents;
 
-    return new ArrayList<Project>();
+    return new ArrayList<>();
   }
 
   public SharedPreferences getSharedPreferences() {
     return this.sharedPreferences;
+  }
+
+  private boolean isInvalid(Project a) {
+    return a == null || a.getFile() == null || a.getFile().getPath() == null;
   }
 }

@@ -4,6 +4,7 @@ Welcome to **CodeOps Studio** is a free and open-source code editing workspace a
 
 > [!NOTE]\
 > Development of CodeOps Studio is currently slow until i get a PC :( that's to say your pull requests to the `main branch` containing Kotlin, Python, C, C++ code would be rejected for now.\
+> Your pull requests should be to the `dev branch`
 
 > [!IMPORTANT]\
 > CodeOps Studio main focus is on Android OS. Using it one other operating systems maybe impossible unless emulated, there is no guarantee that it'll work perfectly without errors.\

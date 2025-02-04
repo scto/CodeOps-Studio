@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,18 +20,16 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.tv.model;
 
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
-
+import java.io.File;
 import com.eup.codeopsstudio.tv.R;
 import com.eup.codeopsstudio.tv.view.AndroidTreeView;
 import com.eup.codeopsstudio.tv.view.TreeNodeWrapperView;
-
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -80,7 +78,8 @@ public class TreeNode {
     childNode.mParent = this;
     childNode.mId = generateId();
     children.add(childNode);
-    children.sort(DIR_FIRST_SORT);    
+    children.sort(NAME_SORT);
+    children.sort(DIR_SORT);
     return this;
   }
 
@@ -133,8 +132,8 @@ public class TreeNode {
     return mValue;
   }
 
-  public TreeNode setValue(File file) {
-    this.mValue = file;
+  public TreeNode setValue(File value) {
+    this.mValue = value;
     return this;
   }
 
@@ -314,14 +313,23 @@ public class TreeNode {
     }
   }
 
-  private static final Comparator<TreeNode> DIR_FIRST_SORT =
+  private static final Comparator<TreeNode> DIR_SORT =
       (node1, node2) -> {
         File a = node1.getValue();
         File b = node2.getValue();
-        if (a.isDirectory() && b.isFile()) return -1;
-        if (a.isFile() && b.isDirectory()) return 1;
+        return getType(a) - getType(b);
+      };
+
+  private static final Comparator<TreeNode> NAME_SORT =
+      (node1, node2) -> {
+        File a = node1.getValue();
+        File b = node2.getValue();
         return String.CASE_INSENSITIVE_ORDER.compare(a.getName(), b.getName());
       };
+
+  private static int getType(File o) {
+    return o.isDirectory() ? 1 : 2;
+  }
 
   public interface TreeNodeClickListener {
     void onClick(TreeNode node, Object value);

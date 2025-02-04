@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio;
 
 import android.app.Application;
@@ -28,15 +28,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Process;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatDelegate;
-import com.blankj.utilcode.util.ThrowableUtils;
+import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.ContextManager;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.common.util.SDKUtil;
 import com.eup.codeopsstudio.common.util.SDKUtil.API;
 import com.eup.codeopsstudio.editor.ContextualCodeEditor;
+import com.eup.codeopsstudio.util.ThrowableUtils;
 import com.eup.codeopsstudio.util.Wizard;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.DynamicColors.Precondition;
@@ -51,6 +54,7 @@ import java.util.Calendar;
 import java.util.GregorianCalendar;
 
 public class IdeApplication extends Application implements Thread.UncaughtExceptionHandler {
+    
   public static final String DEVICE_ARCHITECTURE_NOT_SUPPORTED = "DANS";
   private static final String ARM = "armeabi-v7a";
   private static final String AARCH64 = "arm64-v8a";
@@ -75,24 +79,20 @@ public class IdeApplication extends Application implements Thread.UncaughtExcept
 
     Thread.setDefaultUncaughtExceptionHandler(this);
     crashlytics.sendUnsentReports();
-    //validateExpirationDate();
+    // validateExpirationDate();
     changeTheme(PreferencesUtils.getCurrentTheme());
     applyDynamicColor();
     try {
       ContextualCodeEditor.loadConfigurations(this);
     } catch (Exception e) {
       crashlytics.recordException(e);
+            e.printStackTrace();
     }
   }
 
   @Override
   public void uncaughtException(Thread thread, Throwable throwable) {
-    if (isAppInDebugMode()) {
-      errorMessage.append(ThrowableUtils.getFullStackTrace(throwable));
-    } else {
-      errorMessage.append(throwable.getCause());
-    }
-
+    errorMessage.append(ThrowableUtils.getFullStackTrace(throwable));
     final var crashDate = Calendar.getInstance().getTime().toString();
     errorMessage.append(crashDate).append(Constants.NEXT_LINE.repeat(2));
 
@@ -121,7 +121,7 @@ public class IdeApplication extends Application implements Thread.UncaughtExcept
       restartIntent.putExtra("error", errorMessage.toString());
       restartIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
       startActivity(restartIntent);
-      // To allow Crashlytics to log reports completely
+      // allow crashlytics log reports completely
       scheduleProcessTermination();
     } catch (Throwable e) {
       crashlytics.recordException(e);
@@ -185,11 +185,11 @@ public class IdeApplication extends Application implements Thread.UncaughtExcept
 
   private void validateExpirationDate() {
     var currentDate = Calendar.getInstance();
-    var fixedFutureDate = new GregorianCalendar(2026, Calendar.MARCH, 4);
+    var fixedFutureDate = Constants.EXPIRATION_SEASON;
 
     if (currentDate.after(fixedFutureDate)) {
       var msg =
-          "This version of CodeOps Studio has expired. Please download the latest version from Git Hub: "
+          "This version of CodeOps Studio is outdated. Please download the latest version from Git Hub: "
               + Constants.GITHUB_URL;
       throw new RuntimeException(msg);
     }
@@ -236,6 +236,26 @@ public class IdeApplication extends Application implements Thread.UncaughtExcept
 
   public static boolean isSupportedArch() {
     return supportsArm32Bit() || supportsArm64Bit() || supportsX86_32Bit() || supportsX86_64Bit();
+  }
+
+  public static void toastShort(final @StringRes int message) {
+    AsyncTask.runOnUiThread(
+        () -> Toast.makeText(getGlobalContext(), message, Toast.LENGTH_SHORT).show());
+  }
+
+  public static void toastLong(final @StringRes int message) {
+    AsyncTask.runOnUiThread(
+        () -> Toast.makeText(getGlobalContext(), message, Toast.LENGTH_LONG).show());
+  }
+
+  public static void toastShort(final String message) {
+    AsyncTask.runOnUiThread(
+        () -> Toast.makeText(getGlobalContext(), message, Toast.LENGTH_SHORT).show());
+  }
+
+  public static void toastLong(final String message) {
+    AsyncTask.runOnUiThread(
+        () -> Toast.makeText(getGlobalContext(), message, Toast.LENGTH_LONG).show());
   }
 
   @NonNull

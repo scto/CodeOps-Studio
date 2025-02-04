@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -35,12 +35,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import com.eup.codeopsstudio.domain.events.CurrentPaneEvent;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.eup.codeopsstudio.adapters.BuildActionPagerAdapter;
 import com.eup.codeopsstudio.common.util.PreferencesUtils;
 import com.eup.codeopsstudio.databinding.FragmentBuildActionBinding;
-import com.eup.codeopsstudio.events.CurrentPaneEvent;
 import com.eup.codeopsstudio.pane.Pane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.ui.editor.code.CodeEditorPane;
@@ -150,8 +150,8 @@ public class BuildActionFragment extends Fragment
 
   @Subscribe(threadMode = ThreadMode.MAIN)
   public void onCurrentPaneChangeEvent(CurrentPaneEvent event) {
-    int position = event.getIndex();
-    Pane currentPane = event.getPane();
+    int position = event.index;
+    Pane currentPane = event.pane;
 
     if (position != -1 || currentPane != null) {
       if (currentPane instanceof CodeEditorPane) {

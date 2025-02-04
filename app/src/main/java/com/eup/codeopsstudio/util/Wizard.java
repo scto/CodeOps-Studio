@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,11 +20,11 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.util;
 
 import static android.content.Context.UI_MODE_SERVICE;
-import static com.eup.codeopsstudio.common.models.Document.MimeType.*;
+import static com.eup.codeopsstudio.common.models.MetaDocument.MimeType.*;
 import static com.eup.codeopsstudio.common.util.SDKUtil.API;
 
 import android.app.UiModeManager;

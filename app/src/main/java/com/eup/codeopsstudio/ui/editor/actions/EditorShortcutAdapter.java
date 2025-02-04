@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,14 +21,14 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.ui.editor.actions;
+package com.eup.codeopsstudio.ui.editor.actions;
 
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import android.view.animation.AnimationUtils;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
-import com.blankj.utilcode.util.ToastUtils;
+import com.eup.codeopsstudio.IdeApplication;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.editor.ContextualCodeEditor;
 import com.eup.codeopsstudio.res.R;
@@ -71,7 +71,8 @@ public class EditorShortcutAdapter
                   editor.commitText(value);
                 }
               } else {
-                ToastUtils.showShort(R.string.alrt_rom_cannot_edit_editor); // prompt only inserters
+                IdeApplication.toastShort(
+                    R.string.alrt_rom_cannot_edit_editor); // prompt only inserters
               }
             }
             switch (name) {

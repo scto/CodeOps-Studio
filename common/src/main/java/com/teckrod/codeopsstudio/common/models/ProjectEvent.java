@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,18 +21,18 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.common.models;
+package com.eup.codeopsstudio.common.models;
 
 import java.io.File;
 
-public class ProjectEvent extends BaseEvent{
+public class ProjectEvent extends BaseEvent {
 
   final File projectDir;
-  
+
   public ProjectEvent(File dir) {
     projectDir = dir;
   }
-  
+
   /**
    * @return project directory
    */

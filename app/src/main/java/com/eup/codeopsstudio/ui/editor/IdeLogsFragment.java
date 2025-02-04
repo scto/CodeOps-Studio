@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,10 +21,7 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-    
-  
-  
- package com.eup.codeopsstudio.ui.editor;
+package com.eup.codeopsstudio.ui.editor;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -36,11 +33,13 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.eup.codeopsstudio.adapters.logger.LogAdapter;
 import com.eup.codeopsstudio.common.util.RecyclerViewOnScrollListener;
 import com.eup.codeopsstudio.databinding.FragmentIdeLogsBinding;
-import com.eup.codeopsstudio.logging.LogAdapter;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Log;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
+import java.util.ArrayList;
 
 public class IdeLogsFragment extends Fragment {
 
@@ -67,7 +66,6 @@ public class IdeLogsFragment extends Fragment {
   public View onCreateView(
       @NonNull LayoutInflater inflater, ViewGroup viewgroup, Bundle savedInstanceState) {
     binding = FragmentIdeLogsBinding.inflate(inflater, viewgroup, false);
-    // ...
     binding.ideLogsViewFlipper.setDisplayedChild(1);
     binding.clearIdeLogsFab.setVisibility(View.GONE);
     return binding.getRoot();
@@ -75,9 +73,10 @@ public class IdeLogsFragment extends Fragment {
 
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+    super.onViewCreated(view, savedInstanceState);
     model =
         new ViewModelProvider(requireActivity() /*shared activity scope*/).get(MainViewModel.class);
-    logger.attach(requireActivity()/*shared activity scope*/);
+    logger.attach(requireActivity() /*shared activity scope*/);
     binding.ideLogRecyclerview.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.ideLogRecyclerview.setAdapter(logAdapter);
     binding.ideLogRecyclerview.setHasFixedSize(true);
@@ -94,21 +93,7 @@ public class IdeLogsFragment extends Fragment {
         };
     binding.ideLogRecyclerview.addOnScrollListener(listener);
 
-    model
-        .getIDELogs()
-        .observe(
-            getViewLifecycleOwner(),
-            data -> {
-              if (data.isEmpty()) {
-                binding.ideLogsViewFlipper.setDisplayedChild(1);
-                binding.clearIdeLogsFab.setVisibility(View.GONE);
-              } else {
-                binding.ideLogsViewFlipper.setDisplayedChild(0);
-                binding.clearIdeLogsFab.setVisibility(View.VISIBLE);
-                logAdapter.submitList(data);
-                scrollToLastItem();
-              }
-            });
+    model.getIDELogs().observe(getViewLifecycleOwner(), this::updateLayout);
     binding.clearIdeLogsFab.setOnClickListener(v -> clearLogs());
   }
 
@@ -118,11 +103,23 @@ public class IdeLogsFragment extends Fragment {
     this.binding = null;
   }
 
-  private void clearLogs() {
-    if (logger != null) {
-      logger.clear();
-      logAdapter.notifyDataSetChanged();
+  private void updateLayout(ArrayList<Log> logs) {
+    if (logs == null) return;
+
+    if (logs.isEmpty()) {
+      binding.ideLogsViewFlipper.setDisplayedChild(1);
+      binding.clearIdeLogsFab.setVisibility(View.GONE);
+    } else {
+      binding.ideLogsViewFlipper.setDisplayedChild(0);
+      binding.clearIdeLogsFab.setVisibility(View.VISIBLE);
+      logAdapter.submitList(logs);
+      scrollToLastItem();
     }
+  }
+
+  private void clearLogs() {
+    logger.clear();
+    logAdapter.notifyDataSetChanged();
   }
 
   private void scrollToLastItem() {

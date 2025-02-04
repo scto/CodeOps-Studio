@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,10 +21,7 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-    
-  
-  
- package com.eup.codeopsstudio.ui.editor;
+package com.eup.codeopsstudio.ui.editor;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -34,14 +31,16 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.eup.codeopsstudio.adapters.logger.LogAdapter;
 import com.eup.codeopsstudio.databinding.FragmentBuildOutputBinding;
+import com.eup.codeopsstudio.models.logger.Log;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
 import com.eup.codeopsstudio.common.util.RecyclerViewOnScrollListener;
-import com.eup.codeopsstudio.logging.Logger;
-import com.eup.codeopsstudio.logging.LogAdapter;
+import com.eup.codeopsstudio.models.logger.Logger;
 import androidx.lifecycle.ViewModelProvider;
 import com.eup.codeopsstudio.res.R;
 import androidx.annotation.Nullable;
+import java.util.ArrayList;
 
 public class OutPutFragment extends Fragment {
 
@@ -57,19 +56,18 @@ public class OutPutFragment extends Fragment {
   public static OutPutFragment newInstance() {
     return new OutPutFragment();
   }
-  
+
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     logger = new Logger(Logger.LogClass.BUILD);
     logAdapter = new LogAdapter();
   }
-  
+
   @Override
   public View onCreateView(
       @NonNull LayoutInflater inflater, ViewGroup viewgroup, Bundle savedInstanceState) {
     binding = FragmentBuildOutputBinding.inflate(inflater, viewgroup, false);
-    //...
     binding.outViewFlipper.setDisplayedChild(1);
     binding.clearBuildLogsFab.setVisibility(View.GONE);
     return binding.getRoot();
@@ -77,8 +75,10 @@ public class OutPutFragment extends Fragment {
 
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-    model = new ViewModelProvider(requireActivity()/*shared activity scope*/).get(MainViewModel.class);
-    logger.attach(requireActivity()/*shared activity scope*/);
+    super.onViewCreated(view, savedInstanceState);
+    model =
+        new ViewModelProvider(requireActivity() /*shared activity scope*/).get(MainViewModel.class);
+    logger.attach(requireActivity() /*shared activity scope*/);
     binding.buildOutputRecyclerview.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.buildOutputRecyclerview.setAdapter(logAdapter);
     binding.buildOutputRecyclerview.setHasFixedSize(true);
@@ -96,21 +96,7 @@ public class OutPutFragment extends Fragment {
 
     binding.buildOutputRecyclerview.addOnScrollListener(listener);
 
-    model
-        .getBUILDLogs()
-        .observe(
-            getViewLifecycleOwner(),
-            data -> {
-              if (data.isEmpty()) {
-                binding.outViewFlipper.setDisplayedChild(1);
-                binding.clearBuildLogsFab.setVisibility(View.GONE);
-              } else {
-                binding.outViewFlipper.setDisplayedChild(0);
-                binding.clearBuildLogsFab.setVisibility(View.VISIBLE);
-                logAdapter.submitList(data);
-                scrollToLastItem();
-              }
-            });
+    model.getBUILDLogs().observe(getViewLifecycleOwner(), this::updateLayout);
     binding.clearBuildLogsFab.setOnClickListener(v -> clearLogs());
   }
 
@@ -121,16 +107,28 @@ public class OutPutFragment extends Fragment {
   }
 
   private void clearLogs() {
-    if (logger != null) {
-      logger.clear();
-      logAdapter.notifyDataSetChanged();
-    }
+    logger.clear();
+    logAdapter.notifyDataSetChanged();
   }
 
   private void scrollToLastItem() {
     int position = logAdapter.getItemCount();
     if (position > 0) {
       binding.buildOutputRecyclerview.scrollToPosition(position - 1);
+    }
+  }
+
+  private void updateLayout(ArrayList<Log> logs) {
+    if (logs == null) return;
+
+    if (logs.isEmpty()) {
+      binding.outViewFlipper.setDisplayedChild(1);
+      binding.clearBuildLogsFab.setVisibility(View.GONE);
+    } else {
+      binding.outViewFlipper.setDisplayedChild(0);
+      binding.clearBuildLogsFab.setVisibility(View.VISIBLE);
+      logAdapter.submitList(logs);
+      scrollToLastItem();
     }
   }
 }

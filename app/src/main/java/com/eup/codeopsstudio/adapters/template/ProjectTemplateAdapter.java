@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.ui.explore.template.adapters;
+package com.eup.codeopsstudio.adapters.template;
 
 import android.net.Uri;
 import android.view.LayoutInflater;
@@ -32,7 +32,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 import com.eup.codeopsstudio.databinding.LayoutProjectTemplateItemBinding;
-import com.eup.codeopsstudio.ui.explore.template.models.ProjectTemplateModel;
+import com.eup.codeopsstudio.models.template.ProjectTemplateModel;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,8 +63,8 @@ public class ProjectTemplateAdapter
   public void setOnTemplateClickListener(OnTemplateClickListener listener) {
     templateClickListener = listener;
   }
-    
-    public void setOnTemplateLongClickListener(OnTemplateLongClickListener listener) {
+
+  public void setOnTemplateLongClickListener(OnTemplateLongClickListener listener) {
     templateLongClickListener = listener;
   }
 

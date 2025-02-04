@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,23 +21,20 @@
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
  
-   package com.eup.codeopsstudio.ui.settings;
+package com.eup.codeopsstudio.ui.settings;
 
-import static com.eup.codeopsstudio.common.Constants.SharedPreferenceKeys;
+import com.eup.codeopsstudio.IdeApplication;
 
 import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
-import com.blankj.utilcode.util.ToastUtils;
-import com.eup.codeopsstudio.common.Constants;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.pane.FragmentPane;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
@@ -63,7 +60,7 @@ public class SettingsPane extends FragmentPane
     super.onViewCreated(view);
     mMainViewModel = new ViewModelProvider(requireActivity()).get(MainViewModel.class);
     logger.attach(requireActivity());
-    
+
     // Intercept back button press
     requireActivity()
         .getOnBackPressedDispatcher()
@@ -74,28 +71,30 @@ public class SettingsPane extends FragmentPane
               public void handleOnBackPressed() {
                 /**
                  * v0.0.1: Failed to remove only other fragment in the back stack except primary
-                 * Fixed in FOSS variant OXIDE v0.0.2: Removes only other fragment in the back stack apart from the primary 
+                 * Fixed in FOSS variant OXIDE v0.0.2: Removes only other fragment in the back stack
+                 * apart from the primary
                  */
-                int stackCount = requireActivity().getSupportFragmentManager().getBackStackEntryCount();
+                int stackCount =
+                    requireActivity().getSupportFragmentManager().getBackStackEntryCount();
                 if (stackCount > 0 && !isPrimaryNavigation()) {
                   // If there are other fragments in the back stack, allow the default back behavior
                   requireActivity().getSupportFragmentManager().popBackStack();
                 } else {
-                  ToastUtils.showShort(getString(R.string.alrt_cannot_go_back));
+                  IdeApplication.toastShort(R.string.alrt_cannot_go_back);
                 }
               }
             });
   }
-  
+
   private boolean isPrimaryNavigation() {
-    Fragment primaryNavigationFragment = requireActivity().getSupportFragmentManager().getPrimaryNavigationFragment();
+    Fragment primaryNavigationFragment =
+        requireActivity().getSupportFragmentManager().getPrimaryNavigationFragment();
     return getFragment().equals(primaryNavigationFragment);
   }
-  
+
   @Override
   public boolean onPreferenceStartFragment(PreferenceFragmentCompat caller, Preference pref) {
-    // Instantiate the new Fragment
-    final var args = pref.getExtras();
+    final Bundle args = pref.getExtras();
     final Fragment fragment =
         requireActivity()
             .getSupportFragmentManager()
@@ -118,7 +117,7 @@ public class SettingsPane extends FragmentPane
     super.onDestroy();
     cycleOwner = null;
   }
-    
+
   /**
    * Attaches {@code LifecycleOwner} to this class
    *

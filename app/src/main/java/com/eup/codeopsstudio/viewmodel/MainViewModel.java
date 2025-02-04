@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,28 +20,29 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.viewmodel;
 
 import android.app.Application;
 import androidx.annotation.Nullable;
-import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
+import com.eup.codeopsstudio.models.logger.Log;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.eup.codeopsstudio.res.R;
-import com.eup.codeopsstudio.logging.Log;
 import java.io.File;
 import java.util.ArrayList;
+import com.eup.codeopsstudio.IdeApplication;
 
 /**
- * View Model to manage functions for WeStudio
+ * View Model to manage functions for CodeOps Studio
  *
  * @author EUP
  */
-public class MainViewModel extends AndroidViewModel {
+public class MainViewModel extends ViewModel {
 
   private final MutableLiveData<Boolean> mDrawerState = new MutableLiveData<>(false);
   private final MutableLiveData<String> mToolbarTitle = new MutableLiveData<>();
@@ -51,7 +52,6 @@ public class MainViewModel extends AndroidViewModel {
   private final MutableLiveData<Boolean> bottomSheetExpanded = new MutableLiveData<>(false);
   private final MutableLiveData<Integer> mBottomSheetState =
       new MutableLiveData<>(BottomSheetBehavior.STATE_COLLAPSED);
-  private MutableLiveData<Boolean> canRequestStoragePermission = new MutableLiveData<>(false);
   private MutableLiveData<Boolean> addSettingsPane = new MutableLiveData<>(false);
   private MutableLiveData<File> mWebViewPaneFile = new MutableLiveData<>();
   private MutableLiveData<File> mTreeFragmentViewFile = new MutableLiveData<>();
@@ -60,11 +60,10 @@ public class MainViewModel extends AndroidViewModel {
   private MutableLiveData<ArrayList<Log>> mBUILDLogs;
   private MutableLiveData<File> pickZipFile = new MutableLiveData<>();
 
-  public MainViewModel(Application application) {
-    super(application);
-    mToolbarTitle.setValue(application.getString(R.string.app_name));
+  public MainViewModel() {
+    mToolbarTitle.setValue(IdeApplication.getGlobalContext().getString(R.string.app_name));
   }
-  
+
   public LiveData<Integer> getBottomSheetState() {
     return mBottomSheetState;
   }
@@ -147,14 +146,6 @@ public class MainViewModel extends AndroidViewModel {
   public void observeSetTreeViewFragmentFile(
       LifecycleOwner lifecycleOwner, Observer<File> observer) {
     this.mTreeFragmentViewFile.observe(lifecycleOwner, observer);
-  }
-
-  public LiveData<Boolean> canRequestStoragePermission() {
-    return this.canRequestStoragePermission;
-  }
-
-  public void setCanRequestStoragePermissionState(boolean enabled) {
-    this.canRequestStoragePermission.setValue(enabled);
   }
 
   public LiveData<Boolean> addSettingsPane() {

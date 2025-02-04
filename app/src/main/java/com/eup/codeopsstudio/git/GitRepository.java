@@ -1,8 +1,8 @@
 /*************************************************************************
  * This file is part of CodeOps Studio.
- * CodeOps Studio - code anywhere anytime
+ * CodeOps Studio - Code anywhere anytime
  * https://github.com/euptron/CodeOps-Studio
- * Copyright (C) 2024 EUP
+ * Copyright (C) 2024-2025 EUP
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
  * If you have more questions, feel free to message EUP if you have any
  * questions or need additional information. Email: etido.up@gmail.com
  *************************************************************************/
-
+ 
 package com.eup.codeopsstudio.git;
 
 import android.content.Context;
@@ -31,12 +31,14 @@ import android.view.View;
 import android.widget.Button;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.util.Pair;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import com.eup.codeopsstudio.listeners.FileActionListener;
-import com.eup.codeopsstudio.observers.ContextualLifecycleObserver;
+import com.eup.codeopsstudio.MainActivity;
+import com.eup.codeopsstudio.adapters.logger.LogAdapter;
+import com.eup.codeopsstudio.viewmodel.FileViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
@@ -44,8 +46,7 @@ import com.eup.codeopsstudio.common.AsyncTask;
 import com.eup.codeopsstudio.common.Constants;
 import com.eup.codeopsstudio.common.util.TextWatcherAdapter;
 import com.eup.codeopsstudio.databinding.LayoutLoggingSheetBinding;
-import com.eup.codeopsstudio.logging.LogAdapter;
-import com.eup.codeopsstudio.logging.Logger;
+import com.eup.codeopsstudio.models.logger.Logger;
 import com.eup.codeopsstudio.res.R;
 import com.eup.codeopsstudio.res.databinding.LayoutDialogTextInputBinding;
 import com.eup.codeopsstudio.viewmodel.MainViewModel;
@@ -60,7 +61,7 @@ import org.eclipse.jgit.api.errors.TransportException;
 import org.eclipse.jgit.errors.NotSupportedException;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 
-public class GitRepository implements FileActionListener {
+public class GitRepository {
 
   public interface CloneCompleteListener {
     void onCloneCompleted(File file);
@@ -73,39 +74,50 @@ public class GitRepository implements FileActionListener {
   private Logger logger;
   private LogAdapter logAdapter;
   private MainViewModel model;
+  private FileViewModel fileViewModel;
   private AlertDialog alertDialog;
   private LifecycleOwner lifecycleOwner;
-  private ContextualLifecycleObserver lifecycleObserver;
   private LayoutDialogTextInputBinding dialogTextInputBinding;
   private LayoutLoggingSheetBinding layoutLoggingSheetBinding;
   private String username;
   // personal access token
   private String password;
   private static final String LOG_TAG = "Git Clone GUI";
+  private final FragmentActivity activity;
 
   public GitRepository(FragmentActivity activity) {
     this.context = activity.peekAvailableContext();
-
-    if (activity == null || context == null)
-      throw new IllegalArgumentException("GitRepository must be attached to a valid context or activity");
-
+    this.activity = activity;
+    
+    if (activity == null) {
+      throw new IllegalArgumentException("GitRepository is not attached to a valid activity");
+    }
+    
+    if (context == null) {
+      activity.addOnContextAvailableListener( availableContext -> {
+        if(availableContext != null) {
+         this.context = availableContext;
+        }
+      });
+    }
+    
     this.lifecycleOwner = activity;
-    this.lifecycleObserver =
-        new ContextualLifecycleObserver(context, activity.getActivityResultRegistry(), this);
     this.logAdapter = new LogAdapter();
     this.logger = new Logger(Logger.LogClass.IDE);
     this.logger.attach(activity);
     this.model = new ViewModelProvider(activity).get(MainViewModel.class);
-    this.layoutLoggingSheetBinding =
-        LayoutLoggingSheetBinding.inflate(LayoutInflater.from(context));
+    this.fileViewModel = new ViewModelProvider(activity).get(FileViewModel.class);
+    if(context != null) {
+       this.layoutLoggingSheetBinding =
+           LayoutLoggingSheetBinding.inflate(LayoutInflater.from(context));
+    }
   }
 
   public void setCloneCompletionListener(CloneCompleteListener cloneCompleteListener) {
     this.cloneCompleteListener = cloneCompleteListener;
   }
 
-  @Override
-  public void onFolderPicked(@NonNull File file) {
+  private void handlePickedFolder(@NonNull File file) {
     String folderPath = file.getAbsolutePath();
     if (folderPath != null) {
       dialogTextInputBinding.tilOther.getEditText().setText(folderPath);
@@ -113,18 +125,11 @@ public class GitRepository implements FileActionListener {
     }
   }
 
-  @Override
-  public void onFilePicked(@NonNull File file) {
-    // No-op
-  }
+  private void logFileSelectionError(Pair<Exception, String> pair) {
+    String message = pair.second;
 
-  @Override
-  public void onCreateFile(@NonNull File file) {
-    // No-op
-  }
+    if (message == null) return;
 
-  @Override
-  public void onActionFailed(@NonNull String message) {
     logger.e(
         LOG_TAG,
         context.getString(R.string.folder_selection_error)
@@ -135,6 +140,9 @@ public class GitRepository implements FileActionListener {
   }
 
   public void initalize() {
+    fileViewModel.monitorMessages(lifecycleOwner, this::logFileSelectionError);
+    fileViewModel.observePickedFolders(lifecycleOwner, this::handlePickedFolder);
+
     logger.d(LOG_TAG, context.getString(R.string.initializing));
     dialogTextInputBinding = LayoutDialogTextInputBinding.inflate(LayoutInflater.from(context));
     MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
@@ -383,6 +391,7 @@ public class GitRepository implements FileActionListener {
   }
 
   private void openFolder() {
-    lifecycleObserver.pickFolder();
+    MainActivity mainActivity = (MainActivity) activity;
+    mainActivity.getLifecycleObserver().pickFolder();
   }
 }
